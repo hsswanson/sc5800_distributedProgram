@@ -1,0 +1,63 @@
+@startuml
+title Marketplace Component Diagram
+
+left to right direction
+skinparam componentStyle rectangle
+skinparam shadowing false
+
+component "JavaFX Client" as Client
+component "API Gateway" as Gateway
+
+package "Spring Boot Services" {
+    component "User Service" as User
+    component "Listing Service" as Listing
+    component "Order Service" as Order
+    component "Shipping Service" as Shipping
+    component "Payment Service" as Payment
+    component "Notification Service" as Notification
+}
+
+component "Event Contracts\nMaven Module" as Contracts
+
+queue "RabbitMQ" as Rabbit
+cloud "EasyPost API" as EasyPost
+database "PostgreSQL\n(users, listings, orders,\nshipping, payments,\nnotifications schemas)" as PostgreSQL
+
+Client --> Gateway : REST / JSON
+
+Gateway --> User : REST
+Gateway --> Listing : REST
+Gateway --> Order : REST
+Gateway --> Shipping : REST
+
+Order --> Listing : REST\nmark listing SOLD
+Order --> Payment : REST\ncreate transaction
+
+Shipping --> EasyPost : EasyPost Java Client
+
+Order --> Rabbit : publish OrderCreated
+Rabbit --> Notification : consume OrderCreated
+
+Order ..> Contracts : uses event DTOs
+Notification ..> Contracts : uses event DTOs
+
+User --> PostgreSQL : users schema
+Listing --> PostgreSQL : listings schema
+Order --> PostgreSQL : orders schema
+Shipping --> PostgreSQL : shipping schema
+Payment --> PostgreSQL : payments schema
+Notification --> PostgreSQL : notifications schema
+
+note right of PostgreSQL
+One PostgreSQL server.
+Each service accesses only
+its own schema.
+end note
+
+note right of Rabbit
+Asynchronous messaging.
+Used for post-checkout
+notifications.
+end note
+
+@enduml
