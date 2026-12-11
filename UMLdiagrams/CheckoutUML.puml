@@ -1,96 +1,95 @@
 @startuml
-title Marketplace Checkout Sequence
+title Complete Simulated Checkout Sequence
 
 autonumber
 
 actor Buyer
 participant "JavaFX Client" as Client
 participant "API Gateway" as Gateway
+participant "Order Service" as Order
 participant "Listing Service" as Listing
 participant "Shipping Service" as Shipping
-participant "EasyPost API" as EasyPost
-participant "Order Service" as Order
 participant "Payment Service" as Payment
+participant "Order Repository" as OrderRepo
+participant "Payment Repository" as PaymentRepo
 database "PostgreSQL" as Database
 queue "RabbitMQ" as Rabbit
 participant "Notification Service" as Notification
 participant "User Service" as User
 
-== Search for Listing ==
-
-Buyer -> Client : Enter search criteria
-Client -> Gateway : GET /api/listings
-Gateway -> Listing : Search listings
-Listing -> Database : Query listings schema
-Database --> Listing : Available matching listings
-Listing --> Gateway : Listing results
-Gateway --> Client : Listing results
-Client --> Buyer : Display listings
-
-== Request Shipping Rates ==
-
-Buyer -> Client : Select listing
-Buyer -> Client : Enter destination
-
-Client -> Gateway : POST /api/shipping/rates
-Gateway -> Shipping : Request shipping rates
-Shipping -> Listing : GET listing shipping data
-Listing -> Database : Retrieve listing data
-Database --> Listing : Origin, weight, dimensions
-Listing --> Shipping : Shipping information
-
-Shipping -> EasyPost : Create rate request
-EasyPost --> Shipping : Available shipping rates
-Shipping --> Gateway : Shipping-rate options
-Gateway --> Client : Shipping-rate options
-Client --> Buyer : Display shipping options
-
-== Submit Checkout ==
-
 Buyer -> Client : Select shipping option
 Buyer -> Client : Submit purchase
 
 Client -> Gateway : POST /api/orders
-Gateway -> Order : Create order
+Gateway -> Order : Create checkout order
 
-Order -> Listing : POST /internal/listings/{id}/sell
-Listing -> Database : Confirm AVAILABLE and mark SOLD
+Order -> Shipping : Validate selected rate
 
-alt Listing is available
-    Database --> Listing : Listing marked SOLD
-    Listing --> Order : Listing sold successfully
+alt Shipping rate invalid
+    Shipping --> Order : Rate invalid or expired
+    Order --> Gateway : Checkout rejected
+    Gateway --> Client : HTTP 400 Bad Request
+    Client --> Buyer : Display shipping-rate error
 
-    Order -> Payment : Create simulated transaction
-    Payment -> Database : Save transaction reference
-    Database --> Payment : Transaction saved
-    Payment --> Order : Transaction reference
+else Shipping rate valid
+    Shipping --> Order : Rate confirmed
 
-    Order -> Database : Save order snapshot
-    Database --> Order : Order saved
+    Order -> Listing : POST /internal/listings/{id}/sell
+    Listing -> Listing : Atomically verify AVAILABLE status
+    Listing -> Listing : Change status to SOLD
 
-    Order -> Rabbit : Publish OrderCreated
+    alt Listing unavailable
+        Listing --> Order : Listing already SOLD or REMOVED
+        Order --> Gateway : Checkout rejected
+        Gateway --> Client : HTTP 409 Conflict
+        Client --> Buyer : Display item unavailable message
 
-    par Buyer notification
-        Rabbit -> Notification : Deliver OrderCreated
-        Notification -> User : Get buyer contact preference
-        User --> Notification : Buyer preference
-        Notification -> Database : Record buyer confirmation and Seller notification
-        Rabbit -> Notification : Deliver OrderCreated
-        Notification -> User : Get seller contact preference
-        User --> Notification : Seller preference
-        Notification -> Database : Record seller notification
+    else Listing successfully sold
+        Listing --> Order : Listing marked SOLD
+
+        Order -> Payment : Create simulated transaction
+        Payment -> Payment : Select buyer's preferred processor
+        Payment -> PaymentRepo : save(transaction)
+        PaymentRepo -> Database : INSERT payments.transactions
+        Database --> PaymentRepo : Transaction saved
+        PaymentRepo --> Payment : Transaction reference
+        Payment --> Order : Transaction reference
+
+        Order -> Order : Create order snapshot
+
+        Order -> OrderRepo : save(order)
+        OrderRepo -> Database : INSERT orders.orders
+        Database --> OrderRepo : Order saved
+        OrderRepo --> Order : Saved order
+
+        Order -> Rabbit : Publish OrderCreated event
+
+        note right of Rabbit
+        Event includes:
+        order ID
+        buyer ID
+        seller ID
+        item and price
+        shipping option
+        expected delivery
+        transaction reference
+        end note
+
+        par Buyer notification
+            Rabbit -> Notification : Deliver OrderCreated
+            Notification -> User : Get buyer preferences
+            User --> Notification : Buyer contact preference
+            Notification -> Database : Record buyer confirmation and Seller notification
+            Rabbit -> Notification : Deliver OrderCreated
+            Notification -> User : Get seller preferences
+            User --> Notification : Seller contact preference
+            Notification -> Database : Record seller notification
+        end
+
+        Order --> Gateway : Completed order
+        Gateway --> Client : HTTP 201 Created
+        Client --> Buyer : Display order confirmation
     end
-
-    Order --> Gateway : Completed order
-    Gateway --> Client : Order confirmation
-    Client --> Buyer : Display confirmation
-
-else Listing is already sold or removed
-    Database --> Listing : Listing unavailable
-    Listing --> Order : Purchase rejected
-    Order --> Gateway : Checkout failed
-    Gateway --> Client : Error response
-    Client --> Buyer : Display unavailable message
 end
 
 @enduml

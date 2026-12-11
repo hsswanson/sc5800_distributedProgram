@@ -1,0 +1,95 @@
+@startuml
+title Request Shipping Rates Sequence
+
+autonumber
+
+actor Buyer
+participant "JavaFX Client" as Client
+participant "API Gateway" as Gateway
+participant "Shipping Service" as Shipping
+participant "Listing Service" as Listing
+participant "Listing Repository" as ListingRepo
+participant "Shipping Rate Adapter" as Adapter
+participant "EasyPost API" as EasyPost
+participant "Shipping Repository" as ShippingRepo
+database "PostgreSQL" as Database
+
+Buyer -> Client : Enter destination information
+Buyer -> Client : Request shipping rates
+
+Client -> Gateway : POST /api/shipping/rates
+Gateway -> Shipping : Shipping-rate request
+
+Shipping -> Shipping : Validate destination
+
+alt Invalid destination
+    Shipping --> Gateway : Validation error
+    Gateway --> Client : HTTP 400 Bad Request
+    Client --> Buyer : Display destination error
+
+else Valid destination
+    Shipping -> Listing : GET listing shipping data
+    Listing -> ListingRepo : findById(listingId)
+    ListingRepo -> Database : SELECT listing
+    Database --> ListingRepo : Listing data
+    ListingRepo --> Listing : Listing data
+
+    alt Listing does not exist
+        Listing --> Shipping : Listing not found
+        Shipping --> Gateway : HTTP 404 Not Found
+        Gateway --> Client : Listing not found
+        Client --> Buyer : Display listing error
+
+    else Listing is SOLD or REMOVED
+        Listing --> Shipping : Listing unavailable
+        Shipping --> Gateway : HTTP 409 Conflict
+        Gateway --> Client : Listing unavailable
+        Client --> Buyer : Display unavailable message
+
+    else Listing is AVAILABLE
+        Listing --> Shipping : Origin, weight, dimensions
+
+        Shipping -> Shipping : Validate package information
+
+        alt Invalid package information
+            Shipping --> Gateway : Package validation error
+            Gateway --> Client : HTTP 400 Bad Request
+            Client --> Buyer : Display package error
+
+        else Valid package information
+            Shipping -> Adapter : getRates(shipmentRequest)
+
+            note right of Adapter
+            Adapter translates the
+            application request into
+            EasyPost's request format.
+            end note
+
+            Adapter -> EasyPost : Create shipment/rate request
+
+            alt EasyPost request succeeds
+                EasyPost --> Adapter : EasyPost rate response
+                Adapter -> Adapter : Convert EasyPost rates
+                Adapter --> Shipping : Application shipping rates
+
+                Shipping -> ShippingRepo : saveRateRequestAndRates()
+                ShippingRepo -> Database : INSERT rate request and rates
+                Database --> ShippingRepo : Rates saved
+                ShippingRepo --> Shipping : Saved rates
+
+                Shipping --> Gateway : Available shipping rates
+                Gateway --> Client : HTTP 200 OK
+                Client --> Buyer : Display shipping options
+
+            else EasyPost request fails
+                EasyPost --> Adapter : API error
+                Adapter --> Shipping : Shipping-provider error
+                Shipping --> Gateway : HTTP 502 Bad Gateway
+                Gateway --> Client : Shipping service unavailable
+                Client --> Buyer : Display shipping error
+            end
+        end
+    end
+end
+
+@enduml

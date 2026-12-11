@@ -1,0 +1,60 @@
+@startuml
+title Create New Listing Sequence
+
+autonumber
+
+actor Seller
+participant "JavaFX Client" as Client
+participant "API Gateway" as Gateway
+participant "Listing Service" as Listing
+participant "User Service" as User
+participant "Listing Repository" as Repository
+database "PostgreSQL\nlistings schema" as Database
+
+Seller -> Client : Open create-listing screen
+Client --> Seller : Display listing form
+
+Seller -> Client : Enter listing information
+Seller -> Client : Select category from dropdown
+Seller -> Client : Submit listing
+
+Client -> Gateway : POST /api/listings
+Gateway -> Listing : Create listing request
+
+Listing -> Listing : Validate required fields
+Listing -> Listing : Validate price and dimensions
+Listing -> Listing : Validate fixed category
+
+alt Listing data is invalid
+    Listing --> Gateway : Validation error
+    Gateway --> Client : HTTP 400 Bad Request
+    Client --> Seller : Display validation errors
+
+else Listing data is valid
+    Listing -> User : GET /internal/users/{sellerId}
+
+    alt Seller does not exist
+        User --> Listing : User not found
+        Listing --> Gateway : Invalid seller error
+        Gateway --> Client : HTTP 400 Bad Request
+        Client --> Seller : Display seller error
+
+    else Seller exists
+        User --> Listing : Seller confirmed
+
+        Listing -> Listing : Set status to AVAILABLE
+        Listing -> Listing : Generate listing UUID
+        Listing -> Listing : Set createdAt and updatedAt
+
+        Listing -> Repository : save(listing)
+        Repository -> Database : INSERT INTO listings.listings
+        Database --> Repository : Listing saved
+        Repository --> Listing : Saved listing
+
+        Listing --> Gateway : Created listing
+        Gateway --> Client : HTTP 201 Created
+        Client --> Seller : Display listing confirmation
+    end
+end
+
+@enduml

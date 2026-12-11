@@ -1,0 +1,84 @@
+@startuml
+title Process OrderCreated Notifications Through RabbitMQ
+
+autonumber
+
+participant "Order Service" as Order
+queue "RabbitMQ\nmarketplace.events" as Exchange
+queue "buyer-notification.queue" as BuyerQueue
+queue "seller-notification.queue" as SellerQueue
+
+participant "Notification Service\nBuyer Consumer" as BuyerConsumer
+participant "Notification Service\nSeller Consumer" as SellerConsumer
+participant "User Service" as User
+participant "Notification Repository" as NotificationRepo
+database "PostgreSQL\nnotifications schema" as Database
+
+Order -> Exchange : Publish OrderCreated
+
+note right of Exchange
+Event includes:
+- eventId
+- orderId
+- buyerId
+- sellerId
+- item name
+- prices
+- shipping option
+- expected delivery
+- transaction reference
+end note
+
+Exchange -> BuyerQueue : Route OrderCreated
+Exchange -> SellerQueue : Route OrderCreated
+
+par Process buyer notification
+    BuyerQueue -> BuyerConsumer : Deliver OrderCreated
+
+    BuyerConsumer -> NotificationRepo : Check event ID and recipient
+    NotificationRepo -> Database : Search existing notification
+    Database --> NotificationRepo : Existing record or none
+    NotificationRepo --> BuyerConsumer : Idempotency result
+
+    alt Notification is new
+        BuyerConsumer -> User : Get buyer preferences
+        User --> BuyerConsumer : Contact method and value
+
+        BuyerConsumer -> NotificationRepo : Save buyer confirmation
+        NotificationRepo -> Database : INSERT notification
+        Database --> NotificationRepo : Notification saved
+
+        BuyerConsumer -> BuyerQueue : Acknowledge message
+    else Notification already exists
+        BuyerConsumer -> BuyerQueue : Acknowledge duplicate
+    else Processing fails
+        BuyerConsumer -> BuyerQueue : No acknowledgment
+        BuyerQueue -> Exchange : Message becomes available for retry
+    end
+
+else Process seller notification
+    SellerQueue -> SellerConsumer : Deliver OrderCreated
+
+    SellerConsumer -> NotificationRepo : Check event ID and recipient
+    NotificationRepo -> Database : Search existing notification
+    Database --> NotificationRepo : Existing record or none
+    NotificationRepo --> SellerConsumer : Idempotency result
+
+    alt Notification is new
+        SellerConsumer -> User : Get seller preferences
+        User --> SellerConsumer : Contact method and value
+
+        SellerConsumer -> NotificationRepo : Save seller notification
+        NotificationRepo -> Database : INSERT notification
+        Database --> NotificationRepo : Notification saved
+
+        SellerConsumer -> SellerQueue : Acknowledge message
+    else Notification already exists
+        SellerConsumer -> SellerQueue : Acknowledge duplicate
+    else Processing fails
+        SellerConsumer -> SellerQueue : No acknowledgment
+        SellerQueue -> Exchange : Message becomes available for retry
+    end
+end
+
+@enduml

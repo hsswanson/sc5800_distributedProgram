@@ -1,0 +1,63 @@
+@startuml
+title Remove Listing Sequence
+
+autonumber
+
+actor "Seller or Administrator" as Actor
+participant "JavaFX Client" as Client
+participant "API Gateway" as Gateway
+participant "Listing Service" as Listing
+participant "User Service" as User
+participant "Listing Repository" as Repository
+database "PostgreSQL\nlistings schema" as Database
+
+Actor -> Client : Select listing
+Actor -> Client : Choose Remove
+
+Client -> Gateway : DELETE /api/listings/{listingId}
+Gateway -> Listing : Remove listing request
+
+Listing -> User : GET /internal/users/{currentUserId}
+User --> Listing : User profile and permissions
+
+Listing -> Repository : findById(listingId)
+Repository -> Database : SELECT listing
+Database --> Repository : Listing data
+Repository --> Listing : Listing data
+
+alt Listing does not exist
+    Listing --> Gateway : Listing not found
+    Gateway --> Client : HTTP 404 Not Found
+    Client --> Actor : Display not-found message
+
+else Actor is not authorized
+    Listing -> Listing : Verify seller ownership or administrator role
+    Listing --> Gateway : Permission denied
+    Gateway --> Client : HTTP 403 Forbidden
+    Client --> Actor : Display permission error
+
+else Listing is already SOLD
+    Listing --> Gateway : Cannot remove sold listing
+    Gateway --> Client : HTTP 409 Conflict
+    Client --> Actor : Display status error
+
+else Listing is already REMOVED
+    Listing --> Gateway : Listing already removed
+    Gateway --> Client : HTTP 409 Conflict
+    Client --> Actor : Display status error
+
+else Listing is AVAILABLE
+    Listing -> Listing : Set status to REMOVED
+    Listing -> Listing : Update updatedAt
+
+    Listing -> Repository : save(listing)
+    Repository -> Database : UPDATE listings.listings
+    Database --> Repository : Update successful
+    Repository --> Listing : Listing updated
+
+    Listing --> Gateway : Removal successful
+    Gateway --> Client : HTTP 204 No Content
+    Client --> Actor : Display removal confirmation
+end
+
+@enduml

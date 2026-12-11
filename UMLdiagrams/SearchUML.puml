@@ -1,0 +1,55 @@
+@startuml
+title Search Listings Sequence
+
+autonumber
+
+actor Buyer
+participant "JavaFX Client" as Client
+participant "API Gateway" as Gateway
+participant "Listing Service" as Listing
+participant "Listing Repository" as Repository
+database "PostgreSQL\nlistings schema" as Database
+
+Buyer -> Client : Enter search criteria
+Buyer -> Client : Select category or All Categories
+Buyer -> Client : Submit search
+
+Client -> Gateway : GET /api/listings\n(search parameters)
+Gateway -> Listing : Search listings request
+
+Listing -> Listing : Validate search criteria
+Listing -> Listing : Validate exact category
+Listing -> Listing : Normalize text to lowercase
+
+alt Invalid category
+    Listing --> Gateway : Invalid category error
+    Gateway --> Client : HTTP 400 Bad Request
+    Client --> Buyer : Display validation error
+
+else Valid search criteria
+    Listing -> Repository : search(criteria)
+
+    Repository -> Database : SELECT AVAILABLE listings\nwith matching criteria
+
+    note right of Database
+    Category: exact match
+    Name: partial match
+    Description: keyword match
+    Text comparisons: case-insensitive
+    Status: AVAILABLE only
+    Multiple criteria: AND logic
+    end note
+
+    Database --> Repository : Matching listings
+    Repository --> Listing : Listing results
+    Listing --> Gateway : Search results
+    Gateway --> Client : HTTP 200 OK
+
+    alt Matching listings found
+        Client --> Buyer : Display listing results
+    else No matching listings
+        Client --> Buyer : Display empty result
+    end
+end
+
+@enduml
