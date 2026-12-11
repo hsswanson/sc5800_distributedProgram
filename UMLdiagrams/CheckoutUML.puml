@@ -1,0 +1,96 @@
+@startuml
+title Marketplace Checkout Sequence
+
+autonumber
+
+actor Buyer
+participant "JavaFX Client" as Client
+participant "API Gateway" as Gateway
+participant "Listing Service" as Listing
+participant "Shipping Service" as Shipping
+participant "EasyPost API" as EasyPost
+participant "Order Service" as Order
+participant "Payment Service" as Payment
+database "PostgreSQL" as Database
+queue "RabbitMQ" as Rabbit
+participant "Notification Service" as Notification
+participant "User Service" as User
+
+== Search for Listing ==
+
+Buyer -> Client : Enter search criteria
+Client -> Gateway : GET /api/listings
+Gateway -> Listing : Search listings
+Listing -> Database : Query listings schema
+Database --> Listing : Available matching listings
+Listing --> Gateway : Listing results
+Gateway --> Client : Listing results
+Client --> Buyer : Display listings
+
+== Request Shipping Rates ==
+
+Buyer -> Client : Select listing
+Buyer -> Client : Enter destination
+
+Client -> Gateway : POST /api/shipping/rates
+Gateway -> Shipping : Request shipping rates
+Shipping -> Listing : GET listing shipping data
+Listing -> Database : Retrieve listing data
+Database --> Listing : Origin, weight, dimensions
+Listing --> Shipping : Shipping information
+
+Shipping -> EasyPost : Create rate request
+EasyPost --> Shipping : Available shipping rates
+Shipping --> Gateway : Shipping-rate options
+Gateway --> Client : Shipping-rate options
+Client --> Buyer : Display shipping options
+
+== Submit Checkout ==
+
+Buyer -> Client : Select shipping option
+Buyer -> Client : Submit purchase
+
+Client -> Gateway : POST /api/orders
+Gateway -> Order : Create order
+
+Order -> Listing : POST /internal/listings/{id}/sell
+Listing -> Database : Confirm AVAILABLE and mark SOLD
+
+alt Listing is available
+    Database --> Listing : Listing marked SOLD
+    Listing --> Order : Listing sold successfully
+
+    Order -> Payment : Create simulated transaction
+    Payment -> Database : Save transaction reference
+    Database --> Payment : Transaction saved
+    Payment --> Order : Transaction reference
+
+    Order -> Database : Save order snapshot
+    Database --> Order : Order saved
+
+    Order -> Rabbit : Publish OrderCreated
+
+    par Buyer notification
+        Rabbit -> Notification : Deliver OrderCreated
+        Notification -> User : Get buyer contact preference
+        User --> Notification : Buyer preference
+        Notification -> Database : Record buyer confirmation and Seller notification
+        Rabbit -> Notification : Deliver OrderCreated
+        Notification -> User : Get seller contact preference
+        User --> Notification : Seller preference
+        Notification -> Database : Record seller notification
+    end
+
+    Order --> Gateway : Completed order
+    Gateway --> Client : Order confirmation
+    Client --> Buyer : Display confirmation
+
+else Listing is already sold or removed
+    Database --> Listing : Listing unavailable
+    Listing --> Order : Purchase rejected
+    Order --> Gateway : Checkout failed
+    Gateway --> Client : Error response
+    Client --> Buyer : Display unavailable message
+end
+
+@enduml

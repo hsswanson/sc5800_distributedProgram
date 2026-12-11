@@ -1,0 +1,530 @@
+MARKETPLACE ACCEPTANCE CASES
+===========================
+
+System: Java marketplace for generic goods
+
+General conventions:
+- Authentication is intentionally omitted.
+- The JavaFX splash screen selects the current simulated user.
+- Every listing represents one physical item.
+- Prices use U.S. dollars.
+- Shipping weight is measured in ounces.
+- Shipping dimensions are measured in inches.
+- Text matching is case-insensitive where specified.
+- Only AVAILABLE listings may appear in normal search results or be purchased.
+
+
+AC-01 SELECT SIMULATED USER
+===========================
+
+Given the JavaFX application is opened
+When the splash screen is displayed
+Then available user profiles are shown
+
+Given available user profiles are displayed
+When the user selects a profile
+Then the selected user ID becomes the current simulated user
+And the marketplace screen is displayed
+
+Given a simulated user has been selected
+Then no password is requested
+And the selected user may act as a buyer or seller
+
+
+AC-02 CREATE VALID LISTING
+=========================
+
+Given a simulated user has been selected
+And the user provides a name, description, category, city, state, ZIP code,
+price, weight, length, width, and height
+And the category is selected from the fixed category list
+When the user submits the listing
+Then the Listing Service validates the information
+And a new listing is created
+And the listing receives a unique ID
+And the listing is associated with the selected seller
+And the listing status is set to AVAILABLE
+And the creation time is recorded
+
+
+AC-03 REJECT LISTING WITH MISSING REQUIRED DATA
+===============================================
+
+Given a simulated user is creating a listing
+When one or more required fields are missing
+Then the listing is rejected
+And no database record is created
+And the user is shown a validation error
+
+
+AC-04 REJECT LISTING WITH INVALID CATEGORY
+==========================================
+
+Given a user is creating or editing a listing
+When the category is not in the fixed category list
+Then the request is rejected
+And the listing is not created or changed
+
+
+AC-05 REJECT LISTING WITH INVALID SHIPPING DATA
+==============================================
+
+Given a user is creating or editing a listing
+When the weight is zero or negative
+Or the length is zero or negative
+Or the width is zero or negative
+Or the height is zero or negative
+Then the request is rejected
+And the listing is not created or changed
+
+
+AC-06 CATEGORY DROPDOWN
+======================
+
+Given the user is creating a listing
+When the category selector is displayed
+Then it contains only the approved categories
+And the user cannot enter an arbitrary category value
+
+Given the user selects Furniture
+When the listing is submitted
+Then the listing is saved with category Furniture
+
+Given the user is searching listings
+When the category selector is displayed
+Then it includes an All Categories option
+
+
+AC-07 SEARCH BY EXACT CATEGORY
+=============================
+
+Given an AVAILABLE listing has category Furniture
+When the user searches for category Furniture
+Then the listing is returned
+
+Given an AVAILABLE listing has category Furniture
+When the user searches for category Electronics
+Then the listing is not returned
+
+Given an AVAILABLE listing has category Furniture
+When the user searches for category fUrNiTuRe
+Then the listing is returned
+
+Given an AVAILABLE listing has category Furniture
+When the user searches for category Furn
+Then the listing is not returned
+Because category matching is exact rather than partial
+
+
+AC-08 SEARCH BY PARTIAL NAME
+===========================
+
+Given an AVAILABLE listing has the name Wooden Dining Table
+When the user searches for table
+Then the listing is returned
+
+Given an AVAILABLE listing has the name Wooden Dining Table
+When the user searches for TABLE
+Then the listing is returned
+
+Given an AVAILABLE listing has the name Wooden Dining Table
+When the user searches for chair
+Then the listing is not returned
+
+
+AC-09 SEARCH BY DESCRIPTION KEYWORD
+==================================
+
+Given an AVAILABLE listing has the description
+Solid oak table with minor surface scratches
+When the user searches for keyword oak
+Then the listing is returned
+
+Given an AVAILABLE listing has the description Solid oak table
+When the user searches for keyword OAK
+Then the listing is returned
+
+Given an AVAILABLE listing has the description Solid oak table
+When the user searches for keyword metal
+Then the listing is not returned
+
+
+AC-10 COMBINED SEARCH CRITERIA
+=============================
+
+Given an AVAILABLE listing has:
+- Category: Furniture
+- Name: Wooden Dining Table
+- Description: Solid oak table
+
+When the user searches for:
+- Category: Furniture
+- Name: table
+- Keyword: oak
+
+Then the listing is returned
+
+Given an AVAILABLE listing matches the category and description
+But its name does not partially match
+When the user searches using all three criteria
+Then the listing is not returned
+Because multiple criteria use AND logic
+
+
+AC-11 EXCLUDE SOLD AND REMOVED LISTINGS FROM SEARCH
+===================================================
+
+Given a SOLD listing matches all search criteria
+When the user searches for the listing
+Then the listing is not returned
+
+Given a REMOVED listing matches all search criteria
+When the user searches for the listing
+Then the listing is not returned
+
+Given no AVAILABLE listings match the search criteria
+When the user performs the search
+Then an empty result is returned
+And the system does not report an error
+
+
+AC-12 VIEW AVAILABLE LISTING DETAILS
+===================================
+
+Given an AVAILABLE listing exists
+When the user selects the listing from search results
+Then the listing details are displayed
+And the purchase option is enabled
+
+Displayed details include:
+- Name
+- Description
+- Category
+- Seller location
+- Price
+- Weight
+- Dimensions
+- Status
+- Creation date
+
+
+AC-13 VIEW UNAVAILABLE LISTING DETAILS
+=====================================
+
+Given a SOLD or REMOVED listing exists
+When the user requests its details
+Then the listing details may be displayed
+But the purchase option is disabled
+
+Given the requested listing ID does not exist
+When the user requests its details
+Then a not-found response is returned
+
+
+AC-14 EDIT OWN AVAILABLE LISTING
+===============================
+
+Given the current user is the seller
+And the listing status is AVAILABLE
+When the seller submits valid updated information
+Then the listing is updated
+And the listing remains AVAILABLE
+And the updated time changes
+
+
+AC-15 REJECT EDIT BY NON-OWNER
+=============================
+
+Given the current user is not the seller
+When the user attempts to edit the listing
+Then the request is rejected
+And the listing remains unchanged
+
+
+AC-16 REJECT EDIT OF SOLD OR REMOVED LISTING
+===========================================
+
+Given the listing status is SOLD or REMOVED
+When the seller attempts to edit the listing
+Then the request is rejected
+And the listing remains unchanged
+
+
+AC-17 REMOVE OWN AVAILABLE LISTING
+=================================
+
+Given the current user is the seller
+And the listing status is AVAILABLE
+When the seller removes the listing
+Then the listing status changes to REMOVED
+And the listing no longer appears in search results
+And the listing cannot be purchased
+And the database row is retained
+
+
+AC-18 REJECT REMOVE BY NON-OWNER
+===============================
+
+Given the current user is not the seller
+When the user attempts to remove the listing
+Then the request is rejected
+And the listing remains AVAILABLE
+
+
+AC-19 ADMINISTRATOR REMOVES LISTING
+==================================
+
+Given the current user is an administrator
+And the listing status is AVAILABLE
+When the administrator removes the listing
+Then the listing status changes to REMOVED
+And the listing cannot be purchased
+
+
+AC-20 REQUEST VALID SHIPPING RATES
+=================================
+
+Given an AVAILABLE listing exists
+And the listing has valid weight and dimensions
+And the buyer provides a valid destination name, city, state, and ZIP code
+When the buyer requests shipping rates
+Then the Shipping Service retrieves the listing origin and package data
+And the Shipping Service calls EasyPost
+And available shipping rates are returned
+
+Each returned rate includes:
+- Rate ID
+- Carrier
+- Service name
+- Price
+- Estimated delivery time
+
+
+AC-21 REJECT INVALID SHIPPING DESTINATION
+========================================
+
+Given a buyer requests shipping rates
+When the destination is incomplete or invalid
+Then the request is rejected
+And EasyPost is not called
+And a validation error is returned
+
+
+AC-22 REJECT SHIPPING FOR INVALID LISTING
+========================================
+
+Given the requested listing does not exist
+Or the listing status is SOLD or REMOVED
+When shipping rates are requested
+Then the request is rejected
+And EasyPost is not called
+And no rates are returned
+
+
+AC-23 HANDLE SHIPPING API FAILURE
+================================
+
+Given the destination and package data are valid
+But EasyPost is unavailable
+When shipping rates are requested
+Then the Shipping Service reports a shipping-provider error
+And checkout cannot continue
+
+
+AC-24 SELECT SHIPPING OPTION
+===========================
+
+Given the Shipping Service has returned one or more valid rates
+When the buyer selects a rate
+Then the selected rate is included in the checkout request
+And the client displays the item price
+And the client displays the shipping price
+And the client displays the total price
+
+
+AC-25 COMPLETE SUCCESSFUL SIMULATED CHECKOUT
+===========================================
+
+Given the buyer is a selected simulated user
+And the listing exists
+And the listing status is AVAILABLE
+And the destination is valid
+And the buyer has selected a valid shipping rate
+When the buyer submits checkout
+Then the Order Service confirms the listing is still AVAILABLE
+And the listing status changes to SOLD
+And a simulated transaction reference is created
+And the order is saved
+And the order contains a snapshot of the item information
+And the order contains the origin and destination information
+And the order contains the package information
+And the order contains the selected shipping information
+And the order contains the payment processor
+And the order contains the transaction reference
+And an OrderCreated event is published to RabbitMQ
+And the buyer receives an order confirmation
+
+
+AC-26 ORDER CONFIRMATION CONTENT
+===============================
+
+Given an order has been successfully created
+When the buyer confirmation is generated
+Then it includes:
+- Order ID
+- Item name
+- Item price
+- Shipping price
+- Total price
+- Shipping carrier
+- Shipping service
+- Expected delivery time
+- Payment processor
+- Simulated transaction reference
+
+
+AC-27 REJECT CHECKOUT FOR UNAVAILABLE LISTING
+============================================
+
+Given the buyer selected an AVAILABLE listing
+But another buyer purchases the listing first
+When the original buyer submits checkout
+Then the checkout is rejected
+And the listing remains SOLD
+And no simulated transaction is created
+And no order is saved
+And no OrderCreated event is published
+
+
+AC-28 REJECT CHECKOUT FOR INVALID SHIPPING RATE
+==============================================
+
+Given the buyer selects a shipping rate
+But the rate is invalid, expired, or belongs to another listing
+When the buyer submits checkout
+Then the checkout is rejected
+And the listing remains AVAILABLE
+And no payment transaction is created
+And no order is saved
+
+
+AC-29 USE BUYER PAYMENT PREFERENCE
+==================================
+
+Given the buyer has a preferred simulated payment processor
+When checkout is submitted
+Then the selected processor is used
+And a transaction reference is generated
+And the processor and transaction reference are saved with the order
+
+No real payment credentials are collected.
+No payment status is stored.
+
+
+AC-30 PUBLISH ORDER CREATED EVENT
+================================
+
+Given the Order Service has successfully saved an order
+When the order is finalized
+Then an OrderCreated event is created
+And the event contains the order ID
+And the event contains the listing ID
+And the event contains the buyer ID
+And the event contains the seller ID
+And the event contains item and pricing information
+And the event contains the selected shipping option
+And the event contains expected delivery information
+And the event contains the transaction reference
+And the event is published to the marketplace RabbitMQ exchange
+
+
+AC-31 NOTIFY BUYER
+==================
+
+Given an order has been successfully created
+And the order contains a valid buyer ID
+When RabbitMQ delivers OrderCreated to the buyer notification queue
+Then the Notification Service retrieves the buyer's preferred contact method
+And a buyer confirmation notification is recorded
+And the notification contains the item, order ID, total price, shipping option,
+shipping price, and expected delivery time
+
+
+AC-32 NOTIFY SELLER
+===================
+
+Given an order has been successfully created
+And the order contains a valid seller ID
+When RabbitMQ delivers OrderCreated to the seller notification queue
+Then the Notification Service retrieves the seller's preferred contact method
+And a seller item-sold notification is recorded
+And the notification identifies the sold item, order ID, and sale amount
+
+
+AC-33 RETRY FAILED NOTIFICATION
+==============================
+
+Given the Notification Service receives an OrderCreated event
+When notification processing fails
+Then the message is not acknowledged
+And RabbitMQ makes the message available for redelivery
+And the original order remains successfully created
+
+
+AC-34 IDEMPOTENT BUYER NOTIFICATION
+==================================
+
+Given the buyer notification for an event has already been recorded
+When the same event is delivered again
+Then no duplicate buyer notification is recorded
+And the message is acknowledged
+
+
+AC-35 IDEMPOTENT SELLER NOTIFICATION
+===================================
+
+Given the seller notification for an event has already been recorded
+When the same event is delivered again
+Then no duplicate seller notification is recorded
+And the message is acknowledged
+
+
+ACCEPTANCE CASE SUMMARY
+=======================
+
+AC-01  Select simulated user
+AC-02  Create valid listing
+AC-03  Reject listing with missing required data
+AC-04  Reject listing with invalid category
+AC-05  Reject listing with invalid shipping data
+AC-06  Category dropdown
+AC-07  Search by exact category
+AC-08  Search by partial name
+AC-09  Search by description keyword
+AC-10  Combined search criteria
+AC-11  Exclude SOLD and REMOVED listings from search
+AC-12  View available listing details
+AC-13  View unavailable listing details
+AC-14  Edit own AVAILABLE listing
+AC-15  Reject edit by non-owner
+AC-16  Reject edit of SOLD or REMOVED listing
+AC-17  Remove own AVAILABLE listing
+AC-18  Reject remove by non-owner
+AC-19  Administrator removes listing
+AC-20  Request valid shipping rates
+AC-21  Reject invalid shipping destination
+AC-22  Reject shipping for invalid listing
+AC-23  Handle shipping API failure
+AC-24  Select shipping option
+AC-25  Complete successful simulated checkout
+AC-26  Order confirmation content
+AC-27  Reject checkout for unavailable listing
+AC-28  Reject checkout for invalid shipping rate
+AC-29  Use buyer payment preference
+AC-30  Publish OrderCreated event
+AC-31  Notify buyer
+AC-32  Notify seller
+AC-33  Retry failed notification
+AC-34  Idempotent buyer notification
+AC-35  Idempotent seller notification
+

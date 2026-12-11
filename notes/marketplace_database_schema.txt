@@ -1,0 +1,272 @@
+MARKETPLACE DATABASE SCHEMA
+===========================
+
+Database: marketplace
+
+Architecture:
+- One PostgreSQL database server.
+- Each service owns a separate schema.
+- Services may store IDs belonging to other services, but they do not directly
+  query or join another service's schema.
+- Cross-service references are validated through REST or application logic.
+- Identifiers use UUID values.
+- Timestamps use TIMESTAMP WITH TIME ZONE.
+- Money uses NUMERIC(10,2) in PostgreSQL and BigDecimal in Java.
+
+
+1. USERS SCHEMA
+===============
+
+Owner: User Service
+
+Table: users.users
+
+Columns:
+- id                           UUID PRIMARY KEY
+- name                         VARCHAR NOT NULL
+- email                        VARCHAR NOT NULL
+- phone                        VARCHAR
+- preferred_contact_method     VARCHAR NOT NULL
+- preferred_payment_processor  VARCHAR NOT NULL
+- is_admin                     BOOLEAN NOT NULL DEFAULT FALSE
+- created_at                   TIMESTAMP WITH TIME ZONE NOT NULL
+
+Allowed preferred_contact_method values:
+- EMAIL
+- PHONE
+
+Allowed preferred_payment_processor values:
+- SIMULATED_STRIPE
+- SIMULATED_PAYPAL
+
+Notes:
+- Passwords are intentionally not stored.
+- The JavaFX splash screen selects the simulated current user.
+
+
+2. LISTINGS SCHEMA
+==================
+
+Owner: Listing Service
+
+Table: listings.listings
+
+Columns:
+- id             UUID PRIMARY KEY
+- seller_id      UUID NOT NULL
+- name           VARCHAR NOT NULL
+- description    TEXT NOT NULL
+- category       VARCHAR NOT NULL
+- city           VARCHAR NOT NULL
+- state          VARCHAR NOT NULL
+- zip_code       VARCHAR NOT NULL
+- price          NUMERIC(10,2) NOT NULL
+- weight_oz      NUMERIC(10,2) NOT NULL
+- length_in      NUMERIC(10,2) NOT NULL
+- width_in       NUMERIC(10,2) NOT NULL
+- height_in      NUMERIC(10,2) NOT NULL
+- status         VARCHAR NOT NULL
+- created_at     TIMESTAMP WITH TIME ZONE NOT NULL
+- updated_at     TIMESTAMP WITH TIME ZONE NOT NULL
+
+Allowed category values:
+- ANTIQUES
+- APPLIANCES
+- BOOKS_AND_MEDIA
+- CLOTHING_AND_ACCESSORIES
+- ELECTRONICS
+- FURNITURE
+- HOME_AND_GARDEN
+- JEWELRY
+- SPORTS_AND_OUTDOORS
+- TOOLS
+- TOYS_AND_GAMES
+- OTHER
+
+Allowed status values:
+- AVAILABLE
+- SOLD
+- REMOVED
+
+Validation rules:
+- price >= 0
+- weight_oz > 0
+- length_in > 0
+- width_in > 0
+- height_in > 0
+- New listings begin with status AVAILABLE.
+
+Notes:
+- Every listing represents one item; no quantity column is needed.
+- The seller_id refers to a user owned by the User Service.
+- Removed listings are retained and marked REMOVED rather than physically deleted.
+
+
+3. SHIPPING SCHEMA
+==================
+
+Owner: Shipping Service
+
+Table: shipping.rate_requests
+
+Columns:
+- id                    UUID PRIMARY KEY
+- listing_id            UUID NOT NULL
+- destination_name      VARCHAR NOT NULL
+- destination_city      VARCHAR NOT NULL
+- destination_state     VARCHAR NOT NULL
+- destination_zip_code  VARCHAR NOT NULL
+- created_at            TIMESTAMP WITH TIME ZONE NOT NULL
+
+Table: shipping.rates
+
+Columns:
+- id                       UUID PRIMARY KEY
+- rate_request_id          UUID NOT NULL
+- external_rate_id         VARCHAR NOT NULL
+- carrier                  VARCHAR NOT NULL
+- service_name             VARCHAR NOT NULL
+- price                    NUMERIC(10,2) NOT NULL
+- estimated_delivery_days  INTEGER NOT NULL
+- created_at               TIMESTAMP WITH TIME ZONE NOT NULL
+
+Notes:
+- external_rate_id is the rate identifier returned by EasyPost.
+- The Shipping Service obtains the listing's origin, weight, and dimensions
+  before calling EasyPost.
+- The selected rate is copied into the order as a historical snapshot.
+
+
+4. ORDERS SCHEMA
+================
+
+Owner: Order Service
+
+Table: orders.orders
+
+Because every listing represents one item, a separate order_items table is
+not required.
+
+Columns:
+- id                       UUID PRIMARY KEY
+- buyer_id                 UUID NOT NULL
+- seller_id                UUID NOT NULL
+- listing_id               UUID NOT NULL
+
+- item_name                VARCHAR NOT NULL
+- item_price               NUMERIC(10,2) NOT NULL
+
+- origin_city              VARCHAR NOT NULL
+- origin_state             VARCHAR NOT NULL
+- origin_zip_code          VARCHAR NOT NULL
+
+- destination_name         VARCHAR NOT NULL
+- destination_city        VARCHAR NOT NULL
+- destination_state       VARCHAR NOT NULL
+- destination_zip_code    VARCHAR NOT NULL
+
+- weight_oz                NUMERIC(10,2) NOT NULL
+- length_in               NUMERIC(10,2) NOT NULL
+- width_in                NUMERIC(10,2) NOT NULL
+- height_in               NUMERIC(10,2) NOT NULL
+
+- carrier                  VARCHAR NOT NULL
+- service_name             VARCHAR NOT NULL
+- shipping_price           NUMERIC(10,2) NOT NULL
+- estimated_delivery_days  INTEGER NOT NULL
+
+- total_price              NUMERIC(10,2) NOT NULL
+
+- payment_processor        VARCHAR NOT NULL
+- transaction_reference    VARCHAR NOT NULL
+
+- status                   VARCHAR NOT NULL
+- created_at               TIMESTAMP WITH TIME ZONE NOT NULL
+
+Allowed initial order status:
+- CREATED
+
+Notes:
+- The order stores snapshots of item and shipping data.
+- Later listing edits cannot change the historical order.
+- No payment credentials or payment status are stored.
+- The buyer's confirmation includes the carrier, service name, shipping price,
+  and estimated delivery time.
+
+
+5. PAYMENTS SCHEMA
+==================
+
+Owner: Payment Service
+
+Table: payments.transactions
+
+Columns:
+- id                    UUID PRIMARY KEY
+- order_id              UUID NOT NULL
+- processor             VARCHAR NOT NULL
+- amount                NUMERIC(10,2) NOT NULL
+- transaction_reference VARCHAR NOT NULL UNIQUE
+- created_at            TIMESTAMP WITH TIME ZONE NOT NULL
+
+Notes:
+- Transactions are simulated only.
+- No real payment processor is contacted.
+- No card numbers, bank details, or other payment credentials are stored.
+
+
+6. NOTIFICATIONS SCHEMA
+=======================
+
+Owner: Notification Service
+
+Table: notifications.notifications
+
+Columns:
+- id                  UUID PRIMARY KEY
+- event_id            UUID NOT NULL
+- order_id            UUID NOT NULL
+- recipient_user_id   UUID NOT NULL
+- notification_type   VARCHAR NOT NULL
+- contact_method      VARCHAR NOT NULL
+- contact_value       VARCHAR NOT NULL
+- message             TEXT NOT NULL
+- created_at          TIMESTAMP WITH TIME ZONE NOT NULL
+
+Recommended constraint:
+- UNIQUE(event_id, recipient_user_id, notification_type)
+
+Allowed notification_type values:
+- BUYER_ORDER_CONFIRMATION
+- SELLER_ITEM_SOLD
+
+Notes:
+- The unique constraint supports idempotent event processing.
+- A duplicate OrderCreated event will not create a duplicate notification.
+- Notifications are simulated records; real email or phone delivery is not
+  required.
+
+
+DATA OWNERSHIP SUMMARY
+======================
+
+- User Service owns users.users.
+- Listing Service owns listings.listings.
+- Shipping Service owns shipping.rate_requests and shipping.rates.
+- Order Service owns orders.orders.
+- Payment Service owns payments.transactions.
+- Notification Service owns notifications.notifications.
+- API Gateway owns no business data.
+- RabbitMQ owns messages, not business records.
+
+
+JAVA TYPE MAPPINGS
+==================
+
+- PostgreSQL UUID                    -> java.util.UUID
+- PostgreSQL VARCHAR/TEXT            -> java.lang.String
+- PostgreSQL NUMERIC(10,2)           -> java.math.BigDecimal
+- PostgreSQL INTEGER                 -> java.lang.Integer
+- PostgreSQL BOOLEAN                 -> java.lang.Boolean
+- PostgreSQL TIMESTAMP WITH TIME ZONE -> java.time.OffsetDateTime
+

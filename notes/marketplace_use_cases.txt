@@ -1,0 +1,424 @@
+MARKETPLACE USE CASES
+=====================
+
+System: Java marketplace for generic goods
+
+Authentication is intentionally omitted. The JavaFX splash screen lets the
+user select a simulated user profile. The selected user ID represents the
+current session.
+
+
+ACTORS
+======
+
+Primary actors:
+- Buyer
+- Seller
+- Administrator
+
+Supporting actors and systems:
+- JavaFX Client
+- API Gateway
+- User Service
+- Listing Service
+- Order Service
+- Shipping Service
+- Payment Service
+- Notification Service
+- EasyPost Shipping API
+- RabbitMQ
+- PostgreSQL
+
+
+USER SELECTION USE CASES
+========================
+
+UC-01 Select simulated user
+
+Primary actor: User
+
+Description:
+The user selects an existing profile from the JavaFX splash screen.
+
+Main flow:
+1. The JavaFX client displays available user profiles.
+2. The user selects a profile.
+3. The client stores the selected user ID as the current user.
+4. The client opens the marketplace screen.
+
+Notes:
+- No password or real authentication is used.
+- A selected user may act as both a buyer and a seller.
+
+
+LISTING USE CASES
+=================
+
+UC-02 Create listing
+
+Primary actor: Seller
+
+Description:
+The seller creates a listing for one physical item.
+
+Required information:
+- Name
+- Description
+- Category
+- City
+- State
+- ZIP code
+- Price in U.S. dollars
+- Weight in ounces
+- Length in inches
+- Width in inches
+- Height in inches
+
+Main flow:
+1. The seller opens the create-listing screen.
+2. The seller enters the required information.
+3. The seller selects a category from the fixed category list.
+4. The Listing Service validates the information.
+5. The Listing Service creates the listing.
+6. The listing receives a unique ID.
+7. The listing status is set to AVAILABLE.
+8. The creation time is recorded.
+
+
+UC-03 View seller listings
+
+Primary actor: Seller
+
+Description:
+The seller views listings associated with the selected user.
+
+Main flow:
+1. The seller opens their listings.
+2. The Listing Service retrieves listings with the seller's ID.
+3. The client displays the listings and their statuses.
+
+
+UC-04 Edit listing
+
+Primary actor: Seller
+
+Description:
+The seller edits an AVAILABLE listing they own.
+
+Main flow:
+1. The seller selects one of their AVAILABLE listings.
+2. The seller changes the listing information.
+3. The Listing Service validates the changes.
+4. The Listing Service confirms that the current user owns the listing.
+5. The listing is updated.
+6. The updated time is recorded.
+
+Rules:
+- Only the seller who created the listing may edit it.
+- SOLD and REMOVED listings cannot be edited.
+- Invalid prices, categories, weights, or dimensions are rejected.
+
+
+UC-05 Remove listing
+
+Primary actor: Seller or Administrator
+
+Description:
+The seller removes an AVAILABLE listing, or an administrator removes any
+eligible listing.
+
+Main flow:
+1. The actor selects a listing to remove.
+2. The Listing Service verifies ownership or administrator authority.
+3. The listing status changes to REMOVED.
+4. The listing no longer appears in normal search results.
+5. The listing cannot be purchased.
+
+Rules:
+- Sellers may remove only their own AVAILABLE listings.
+- Administrators may remove AVAILABLE listings.
+- SOLD listings remain SOLD and cannot be removed through the normal flow.
+- Removal is a status change; the database row is retained.
+
+
+SEARCH AND VIEWING USE CASES
+============================
+
+UC-06 Search listings
+
+Primary actor: Buyer
+
+Description:
+The buyer searches for AVAILABLE listings.
+
+Search options:
+- Exact category
+- Partial name
+- Description keyword
+
+Rules:
+- Category matching is exact and case-insensitive.
+- Name matching is partial and case-insensitive.
+- Description keyword matching is partial and case-insensitive.
+- Multiple criteria are combined with AND logic.
+- SOLD and REMOVED listings are excluded.
+- No matches return an empty result rather than an error.
+
+The fixed category list is:
+- Antiques
+- Appliances
+- Books and Media
+- Clothing and Accessories
+- Electronics
+- Furniture
+- Home and Garden
+- Jewelry
+- Sports and Outdoors
+- Tools
+- Toys and Games
+- Other
+
+
+UC-07 View listing details
+
+Primary actor: Buyer
+
+Description:
+The buyer views the complete details of a selected listing.
+
+Displayed information:
+- Name
+- Description
+- Category
+- Seller location
+- Price
+- Weight
+- Dimensions
+- Status
+- Creation date
+
+Rules:
+- The purchase option is enabled only for AVAILABLE listings.
+- SOLD and REMOVED listings are not purchasable.
+- A nonexistent listing produces a not-found response.
+
+
+SHIPPING USE CASES
+==================
+
+UC-08 Request shipping rates
+
+Primary actor: Buyer
+Supporting actor: EasyPost Shipping API
+
+Description:
+The buyer requests shipping options for an AVAILABLE listing.
+
+Required destination information:
+- Recipient name
+- City
+- State
+- ZIP code
+
+Main flow:
+1. The buyer selects an AVAILABLE listing.
+2. The buyer enters the destination information.
+3. The Shipping Service validates the destination.
+4. The Shipping Service retrieves the seller's location and listing package
+   information.
+5. The Shipping Service calls EasyPost.
+6. EasyPost returns available shipping rates.
+7. The Shipping Service converts the response into the application's format.
+8. The client displays the available rates.
+
+Each rate includes:
+- Rate ID
+- Carrier
+- Service name
+- Price
+- Estimated delivery time
+
+Rules:
+- Invalid destination information is rejected.
+- Missing or invalid package information is rejected.
+- SOLD and REMOVED listings cannot receive new shipping-rate requests.
+- If EasyPost is unavailable, the request fails and checkout cannot continue.
+
+
+UC-09 Select shipping option
+
+Primary actor: Buyer
+
+Description:
+The buyer selects one of the shipping rates returned by the Shipping Service.
+
+Main flow:
+1. The client displays the available rates.
+2. The buyer selects a rate.
+3. The client displays the item price, shipping price, and total price.
+4. The selected rate is included in the checkout request.
+
+
+CHECKOUT AND PAYMENT USE CASES
+==============================
+
+UC-10 Complete simulated checkout
+
+Primary actor: Buyer
+
+Description:
+The buyer purchases an AVAILABLE listing using a simulated payment processor.
+
+Main flow:
+1. The buyer selects an AVAILABLE listing.
+2. The buyer enters a valid destination.
+3. The buyer selects a valid shipping rate.
+4. The buyer submits checkout.
+5. The Order Service confirms that the listing is still AVAILABLE.
+6. The Listing Service changes the listing status to SOLD.
+7. The Payment Service creates a simulated transaction reference using the
+   buyer's preferred payment processor.
+8. The Order Service saves the order.
+9. The order stores snapshots of the item, origin, destination, package,
+   shipping, and payment information.
+10. The Order Service publishes an OrderCreated event through RabbitMQ.
+11. Buyer and seller notifications are processed asynchronously.
+12. The buyer receives an order confirmation.
+
+The order confirmation includes:
+- Order ID
+- Item name
+- Item price
+- Shipping price
+- Total price
+- Carrier
+- Shipping service
+- Expected delivery time
+- Payment processor
+- Simulated transaction reference
+
+Rules:
+- Each listing represents one item.
+- No real payment credentials are collected.
+- No payment status is stored.
+- The listing must be marked SOLD before the order is finalized.
+- The checkout operation must prevent two buyers from purchasing the same item.
+
+
+UC-11 Reject unavailable-item checkout
+
+Primary actor: Buyer
+
+Description:
+The system rejects checkout when the listing is already SOLD or REMOVED.
+
+Main flow:
+1. The buyer submits checkout for a listing.
+2. The Order Service asks the Listing Service to mark the listing SOLD.
+3. The Listing Service finds that the listing is not AVAILABLE.
+4. The purchase is rejected.
+5. No payment transaction is created.
+6. No order is saved.
+7. No OrderCreated event is published.
+
+
+UC-12 Reject invalid shipping selection
+
+Primary actor: Buyer
+
+Description:
+The system rejects checkout when the selected shipping rate is invalid or does
+not belong to the requested listing.
+
+Main flow:
+1. The buyer submits checkout.
+2. The Order Service validates the selected rate.
+3. The selected rate is rejected if it is invalid, expired, or associated with
+   a different listing.
+4. The listing remains AVAILABLE.
+5. No payment transaction or order is created.
+
+
+RABBITMQ AND NOTIFICATION USE CASES
+===================================
+
+UC-13 Publish OrderCreated event
+
+Primary actor: Order Service
+Supporting actor: RabbitMQ
+
+Description:
+The Order Service publishes an event after successfully saving an order.
+
+Main flow:
+1. The Order Service saves the order.
+2. The Order Service creates an OrderCreated event.
+3. The event includes the order ID, listing ID, buyer ID, seller ID, item,
+   pricing, shipping option, expected delivery, and transaction reference.
+4. The event is published to the marketplace RabbitMQ exchange.
+5. RabbitMQ routes the event to notification queues.
+
+
+UC-14 Notify buyer of successful order
+
+Primary actor: Notification Service
+Supporting actor: RabbitMQ
+
+Description:
+The buyer receives a simulated order-confirmation notification.
+
+Main flow:
+1. RabbitMQ delivers OrderCreated to the buyer notification queue.
+2. The Notification Service retrieves the buyer's preferred contact method.
+3. The Notification Service records a buyer confirmation.
+4. The notification includes the item, order ID, total price, shipping option,
+   shipping price, and expected delivery time.
+
+Idempotency rule:
+- If the same event is delivered again, the Notification Service does not
+  create a duplicate notification.
+
+
+UC-15 Notify seller that item was sold
+
+Primary actor: Notification Service
+Supporting actor: RabbitMQ
+
+Description:
+The seller receives a simulated notification that their item was purchased.
+
+Main flow:
+1. RabbitMQ delivers OrderCreated to the seller notification queue.
+2. The Notification Service retrieves the seller's preferred contact method.
+3. The Notification Service records a seller item-sold notification.
+4. The notification identifies the sold item, order ID, and sale amount.
+
+Failure behavior:
+- If notification processing fails, the message is not acknowledged.
+- RabbitMQ makes the message available for redelivery.
+- The original order remains successfully created.
+
+Idempotency rule:
+- If the same event is delivered again, the Notification Service does not
+  create a duplicate seller notification.
+
+
+USE CASE SUMMARY
+================
+
+UC-01  Select simulated user
+UC-02  Create listing
+UC-03  View seller listings
+UC-04  Edit listing
+UC-05  Remove listing
+UC-06  Search listings
+UC-07  View listing details
+UC-08  Request shipping rates
+UC-09  Select shipping option
+UC-10  Complete simulated checkout
+UC-11  Reject unavailable-item checkout
+UC-12  Reject invalid shipping selection
+UC-13  Publish OrderCreated event
+UC-14  Notify buyer of successful order
+UC-15  Notify seller that item was sold
+
