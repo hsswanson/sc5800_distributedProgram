@@ -1,0 +1,399 @@
+MARKETPLACE PROJECT STRUCTURE
+=============================
+
+Naming conventions:
+- Maven module and directory names use camelCase.
+- Java package names remain lowercase by Java convention.
+- Java classes use PascalCase.
+- Java methods and variables use camelCase.
+
+The tree below includes files already created and files planned for the full
+implementation. Planned names may be adjusted slightly as implementation
+details are finalized.
+
+
+ROOT PROJECT
+============
+
+marketplace/
+├── pom.xml
+├── README.md
+├── docker-compose.yml
+├── .env.example
+│
+├── database/
+│   └── init/
+│       └── 01-createSchemas.sql
+│
+├── marketplaceClient/                           [module]
+├── apiGateway/                                  [module]
+├── userService/                                 [module]
+├── listingService/                              [module]
+├── orderService/                                [module]
+├── shippingService/                             [module]
+├── paymentService/                              [module]
+├── notificationService/                         [module]
+└── eventContracts/                              [module]
+
+
+MARKETPLACE CLIENT MODULE
+=========================
+
+marketplaceClient/
+├── pom.xml
+└── src/
+    ├── main/
+    │   ├── java/
+    │   │   └── com/marketplace/client/
+    │   │       ├── MarketplaceApplication.java
+    │   │       ├── controller/
+    │   │       │   ├── UserSelectionController.java
+    │   │       │   ├── ListingSearchController.java
+    │   │       │   ├── ListingDetailsController.java
+    │   │       │   └── CheckoutController.java
+    │   │       ├── view/
+    │   │       │   ├── UserSelectionView.java
+    │   │       │   ├── ListingSearchView.java
+    │   │       │   ├── ListingDetailsView.java
+    │   │       │   └── CheckoutView.java
+    │   │       ├── model/
+    │   │       │   ├── ClientUser.java
+    │   │       │   ├── ClientListing.java
+    │   │       │   ├── ClientShippingRate.java
+    │   │       │   └── ClientOrder.java
+    │   │       └── service/
+    │   │           └── MarketplaceApiClient.java
+    │   └── resources/
+    └── test/
+        └── java/
+            └── com/marketplace/client/
+                ├── MarketplaceApplicationTest.java
+                └── service/
+                    └── MarketplaceApiClientTest.java
+
+
+API GATEWAY MODULE
+==================
+
+apiGateway/
+├── pom.xml
+└── src/
+    ├── main/
+    │   ├── java/
+    │   │   └── com/marketplace/gateway/
+    │   │       ├── GatewayApplication.java
+    │   │       ├── controller/
+    │   │       │   └── GatewayController.java
+    │   │       ├── routing/
+    │   │       │   └── ServiceRouter.java
+    │   │       └── config/
+    │   │           └── GatewayConfig.java
+    │   └── resources/
+    │       └── application.properties
+    └── test/
+        └── java/
+            └── com/marketplace/gateway/
+                └── GatewayApplicationTest.java
+
+
+USER SERVICE MODULE
+===================
+
+userService/
+├── pom.xml
+└── src/
+    ├── main/
+    │   ├── java/
+    │   │   └── com/marketplace/user/
+    │   │       ├── UserApplication.java
+    │   │       ├── controller/
+    │   │       │   └── UserController.java
+    │   │       ├── service/
+    │   │       │   └── UserService.java
+    │   │       ├── domain/
+    │   │       │   ├── User.java
+    │   │       │   ├── ContactMethod.java
+    │   │       │   └── PaymentProcessor.java
+    │   │       ├── repository/
+    │   │       │   └── UserRepository.java
+    │   │       ├── dto/
+    │   │       │   ├── UserResponse.java
+    │   │       │   └── UserPreferencesResponse.java
+    │   │       └── config/
+    │   │           └── UserServiceConfig.java
+    │   └── resources/
+    │       └── application.properties
+    └── test/
+        └── java/
+            └── com/marketplace/user/
+                ├── UserApplicationTest.java
+                ├── service/
+                │   └── UserServiceTest.java
+                └── repository/
+                    └── UserRepositoryTest.java
+
+
+LISTING SERVICE MODULE
+======================
+
+listingService/
+├── pom.xml
+└── src/
+    ├── main/
+    │   ├── java/
+    │   │   └── com/marketplace/listing/
+    │   │       ├── ListingApplication.java
+    │   │       ├── controller/
+    │   │       │   └── ListingController.java
+    │   │       ├── service/
+    │   │       │   └── ListingService.java
+    │   │       ├── domain/
+    │   │       │   ├── Listing.java
+    │   │       │   ├── Category.java
+    │   │       │   ├── ListingStatus.java
+    │   │       │   ├── ListingState.java
+    │   │       │   ├── AvailableState.java
+    │   │       │   ├── SoldState.java
+    │   │       │   └── RemovedState.java
+    │   │       ├── repository/
+    │   │       │   └── ListingRepository.java
+    │   │       ├── dto/
+    │   │       │   ├── CreateListingRequest.java
+    │   │       │   ├── UpdateListingRequest.java
+    │   │       │   └── ListingResponse.java
+    │   │       └── config/
+    │   │           └── ListingServiceConfig.java
+    │   └── resources/
+    │       └── application.properties
+    └── test/
+        ├── java/
+        │   └── com/marketplace/listing/
+        │       ├── ListingApplicationTest.java
+        │       ├── domain/
+        │       │   └── ListingTest.java
+        │       ├── repository/
+        │       │   └── ListingRepositoryTest.java
+        │       ├── service/
+        │       │   └── ListingServiceTest.java
+        │       └── controller/
+        │           └── ListingControllerTest.java
+        └── resources/
+            └── application.properties
+
+
+ORDER SERVICE MODULE
+====================
+
+orderService/
+├── pom.xml
+└── src/
+    ├── main/
+    │   ├── java/
+    │   │   └── com/marketplace/order/
+    │   │       ├── OrderApplication.java
+    │   │       ├── controller/
+    │   │       │   └── OrderController.java
+    │   │       ├── facade/
+    │   │       │   └── CheckoutFacade.java
+    │   │       ├── command/
+    │   │       │   └── CreateOrderCommand.java
+    │   │       ├── service/
+    │   │       │   └── OrderService.java
+    │   │       ├── domain/
+    │   │       │   ├── Order.java
+    │   │       │   └── OrderStatus.java
+    │   │       ├── repository/
+    │   │       │   └── OrderRepository.java
+    │   │       ├── dto/
+    │   │       │   ├── CreateOrderRequest.java
+    │   │       │   └── OrderResponse.java
+    │   │       ├── messaging/
+    │   │       │   └── OrderCreatedPublisher.java
+    │   │       └── config/
+    │   │           ├── OrderServiceConfig.java
+    │   │           └── RabbitMqConfig.java
+    │   └── resources/
+    │       └── application.properties
+    └── test/
+        └── java/
+            └── com/marketplace/order/
+                ├── OrderApplicationTest.java
+                ├── facade/
+                │   └── CheckoutFacadeTest.java
+                ├── service/
+                │   └── OrderServiceTest.java
+                └── messaging/
+                    └── OrderCreatedPublisherTest.java
+
+
+SHIPPING SERVICE MODULE
+=======================
+
+shippingService/
+├── pom.xml
+└── src/
+    ├── main/
+    │   ├── java/
+    │   │   └── com/marketplace/shipping/
+    │   │       ├── ShippingApplication.java
+    │   │       ├── controller/
+    │   │       │   └── ShippingController.java
+    │   │       ├── service/
+    │   │       │   └── ShippingService.java
+    │   │       ├── domain/
+    │   │       │   ├── ShippingRateRequest.java
+    │   │       │   └── ShippingRate.java
+    │   │       ├── adapter/
+    │   │       │   ├── ShippingRateProvider.java
+    │   │       │   └── EasyPostAdapter.java
+    │   │       ├── repository/
+    │   │       │   ├── ShippingRateRequestRepository.java
+    │   │       │   └── ShippingRateRepository.java
+    │   │       ├── dto/
+    │   │       │   ├── ShippingRateRequestDto.java
+    │   │       │   └── ShippingRateResponse.java
+    │   │       └── config/
+    │   │           └── ShippingServiceConfig.java
+    │   └── resources/
+    │       └── application.properties
+    └── test/
+        └── java/
+            └── com/marketplace/shipping/
+                ├── ShippingApplicationTest.java
+                ├── service/
+                │   └── ShippingServiceTest.java
+                └── adapter/
+                    └── EasyPostAdapterTest.java
+
+
+PAYMENT SERVICE MODULE
+======================
+
+paymentService/
+├── pom.xml
+└── src/
+    ├── main/
+    │   ├── java/
+    │   │   └── com/marketplace/payment/
+    │   │       ├── PaymentApplication.java
+    │   │       ├── controller/
+    │   │       │   └── PaymentController.java
+    │   │       ├── service/
+    │   │       │   └── PaymentService.java
+    │   │       ├── strategy/
+    │   │       │   ├── PaymentProcessor.java
+    │   │       │   ├── SimulatedStripeProcessor.java
+    │   │       │   └── SimulatedPayPalProcessor.java
+    │   │       ├── factory/
+    │   │       │   └── PaymentProcessorFactory.java
+    │   │       ├── domain/
+    │   │       │   └── PaymentTransaction.java
+    │   │       ├── repository/
+    │   │       │   └── PaymentTransactionRepository.java
+    │   │       ├── dto/
+    │   │       │   ├── PaymentRequest.java
+    │   │       │   └── PaymentResponse.java
+    │   │       └── config/
+    │   │           └── PaymentServiceConfig.java
+    │   └── resources/
+    │       └── application.properties
+    └── test/
+        └── java/
+            └── com/marketplace/payment/
+                ├── PaymentApplicationTest.java
+                ├── service/
+                │   └── PaymentServiceTest.java
+                ├── strategy/
+                │   ├── SimulatedStripeProcessorTest.java
+                │   └── SimulatedPayPalProcessorTest.java
+                └── factory/
+                    └── PaymentProcessorFactoryTest.java
+
+
+NOTIFICATION SERVICE MODULE
+===========================
+
+notificationService/
+├── pom.xml
+└── src/
+    ├── main/
+    │   ├── java/
+    │   │   └── com/marketplace/notification/
+    │   │       ├── NotificationApplication.java
+    │   │       ├── messaging/
+    │   │       │   └── OrderCreatedListener.java
+    │   │       ├── observer/
+    │   │       │   └── NotificationObserver.java
+    │   │       ├── service/
+    │   │       │   └── NotificationService.java
+    │   │       ├── domain/
+    │   │       │   └── Notification.java
+    │   │       ├── repository/
+    │   │       │   └── NotificationRepository.java
+    │   │       ├── dto/
+    │   │       │   └── NotificationResponse.java
+    │   │       └── config/
+    │   │           └── NotificationServiceConfig.java
+    │   └── resources/
+    │       └── application.properties
+    └── test/
+        └── java/
+            └── com/marketplace/notification/
+                ├── NotificationApplicationTest.java
+                ├── messaging/
+                │   └── OrderCreatedListenerTest.java
+                ├── observer/
+                │   └── NotificationObserverTest.java
+                └── service/
+                    └── NotificationServiceTest.java
+
+
+EVENT CONTRACTS MODULE
+======================
+
+eventContracts/
+├── pom.xml
+└── src/
+    ├── main/
+    │   └── java/
+    │       └── com/marketplace/events/
+    │           ├── OrderCreatedEvent.java
+    │           ├── EventMetadata.java
+    │           └── NotificationType.java
+    └── test/
+        └── java/
+            └── com/marketplace/events/
+                └── OrderCreatedEventTest.java
+
+
+PLANNED DESIGN-PATTERN LOCATIONS
+================================
+
+- State:
+  listingService/domain/ListingState.java
+  listingService/domain/AvailableState.java
+  listingService/domain/SoldState.java
+  listingService/domain/RemovedState.java
+
+- Repository:
+  Each service's repository package separates persistence from business logic.
+
+- Facade:
+  orderService/facade/CheckoutFacade.java
+
+- Command:
+  orderService/command/CreateOrderCommand.java
+
+- Adapter:
+  shippingService/adapter/EasyPostAdapter.java
+
+- Strategy:
+  paymentService/strategy/PaymentProcessor.java and its implementations.
+
+- Factory Method:
+  paymentService/factory/PaymentProcessorFactory.java
+
+- Observer:
+  notificationService/observer/NotificationObserver.java and RabbitMQ event
+  consumers.
+

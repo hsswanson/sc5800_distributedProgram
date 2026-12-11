@@ -1,0 +1,320 @@
+@startuml
+title Distributed Marketplace Class Diagram
+
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam linetype ortho
+hide empty members
+
+package "marketplaceClient" {
+    class MarketplaceApplication
+
+    package "controller" {
+        class UserSelectionController
+        class ListingSearchController
+        class ListingDetailsController
+        class CheckoutController
+    }
+
+    package "view" {
+        class UserSelectionView
+        class ListingSearchView
+        class ListingDetailsView
+        class CheckoutView
+    }
+
+    package "model" {
+        class ClientUser
+        class ClientListing
+        class ClientShippingRate
+        class ClientOrder
+    }
+
+    package "service" {
+        class MarketplaceApiClient
+    }
+
+    MarketplaceApplication --> UserSelectionController
+    UserSelectionController --> UserSelectionView
+    UserSelectionController --> MarketplaceApiClient
+    ListingSearchController --> ListingSearchView
+    ListingSearchController --> MarketplaceApiClient
+    ListingDetailsController --> ListingDetailsView
+    ListingDetailsController --> MarketplaceApiClient
+    CheckoutController --> CheckoutView
+    CheckoutController --> MarketplaceApiClient
+    MarketplaceApiClient --> ClientUser
+    MarketplaceApiClient --> ClientListing
+    MarketplaceApiClient --> ClientShippingRate
+    MarketplaceApiClient --> ClientOrder
+}
+
+package "apiGateway" {
+    class GatewayApplication
+    class GatewayController
+    class ServiceRouter
+    class GatewayConfig
+
+    GatewayApplication --> GatewayConfig
+    GatewayController --> ServiceRouter
+}
+
+package "userService" {
+    class UserApplication
+    class UserController
+    class UserService
+    class UserRepository
+    class UserServiceConfig
+
+    class User
+    enum ContactMethod
+    enum "PaymentProcessor" as UserPaymentProcessor
+
+    class UserResponse
+    class UserPreferencesResponse
+
+    UserApplication --> UserServiceConfig
+    UserController --> UserService
+    UserService --> UserRepository
+    UserService --> User
+    User --> ContactMethod
+    User --> UserPaymentProcessor
+    UserController --> UserResponse
+    UserController --> UserPreferencesResponse
+}
+
+package "listingService" {
+    class ListingApplication
+    class ListingController
+    class ListingService
+    class ListingRepository
+    class ListingServiceConfig
+
+    class Listing
+    enum Category
+    enum ListingStatus
+
+    interface ListingState {
+        +getStatus()
+        +sell(listing)
+        +remove(listing)
+    }
+
+    class AvailableState
+    class SoldState
+    class RemovedState
+
+    class CreateListingRequest
+    class UpdateListingRequest
+    class ListingResponse
+
+    ListingApplication --> ListingServiceConfig
+    ListingController --> ListingService
+    ListingController --> CreateListingRequest
+    ListingController --> UpdateListingRequest
+    ListingController --> ListingResponse
+    ListingService --> ListingRepository
+    ListingService --> Listing
+    ListingRepository --> Listing
+
+    Listing --> Category
+    Listing --> ListingStatus
+    Listing *-- ListingState
+
+    AvailableState ..|> ListingState
+    SoldState ..|> ListingState
+    RemovedState ..|> ListingState
+
+    AvailableState --> SoldState : sells
+    AvailableState --> RemovedState : removes
+}
+
+package "orderService" {
+    class OrderApplication
+    class OrderController
+    class CheckoutFacade
+    class CreateOrderCommand
+    class OrderService
+    class OrderRepository
+    class OrderServiceConfig
+    class RabbitMqConfig
+    class OrderCreatedPublisher
+
+    class Order
+    enum OrderStatus
+    class CreateOrderRequest
+    class OrderResponse
+
+    OrderApplication --> OrderServiceConfig
+    OrderApplication --> RabbitMqConfig
+    OrderController --> CheckoutFacade
+    OrderController --> CreateOrderRequest
+    OrderController --> OrderResponse
+    CheckoutFacade --> CreateOrderCommand
+    CheckoutFacade --> OrderService
+    OrderService --> OrderRepository
+    OrderService --> Order
+    Order --> OrderStatus
+    OrderCreatedPublisher --> Order
+    OrderCreatedPublisher --> OrderCreatedEvent
+}
+
+package "shippingService" {
+    class ShippingApplication
+    class ShippingController
+    class ShippingService
+    class ShippingRateRequestRepository
+    class ShippingRateRepository
+    class ShippingServiceConfig
+
+    class ShippingRateRequest
+    class ShippingRate
+    class ShippingRateRequestDto
+    class ShippingRateResponse
+
+    interface ShippingRateProvider {
+        +getRates(request)
+    }
+
+    class EasyPostAdapter
+
+    ShippingApplication --> ShippingServiceConfig
+    ShippingController --> ShippingService
+    ShippingController --> ShippingRateRequestDto
+    ShippingController --> ShippingRateResponse
+    ShippingService --> ShippingRateRequestRepository
+    ShippingService --> ShippingRateRepository
+    ShippingService --> ShippingRateProvider
+    ShippingService --> ShippingRateRequest
+    ShippingService --> ShippingRate
+    ShippingRateRequestRepository --> ShippingRateRequest
+    ShippingRateRepository --> ShippingRate
+    EasyPostAdapter ..|> ShippingRateProvider
+}
+
+package "paymentService" {
+    class PaymentApplication
+    class PaymentController
+    class PaymentService
+    class PaymentTransactionRepository
+    class PaymentServiceConfig
+    class PaymentRequest
+    class PaymentResponse
+    class PaymentTransaction
+
+    interface PaymentProcessor {
+        +processPayment(request)
+    }
+
+    class SimulatedStripeProcessor
+    class SimulatedPayPalProcessor
+    class PaymentProcessorFactory
+
+    PaymentApplication --> PaymentServiceConfig
+    PaymentController --> PaymentService
+    PaymentController --> PaymentRequest
+    PaymentController --> PaymentResponse
+    PaymentService --> PaymentProcessorFactory
+    PaymentService --> PaymentProcessor
+    PaymentService --> PaymentTransactionRepository
+    PaymentService --> PaymentTransaction
+    PaymentProcessorFactory --> SimulatedStripeProcessor
+    PaymentProcessorFactory --> SimulatedPayPalProcessor
+    SimulatedStripeProcessor ..|> PaymentProcessor
+    SimulatedPayPalProcessor ..|> PaymentProcessor
+    PaymentTransactionRepository --> PaymentTransaction
+}
+
+package "notificationService" {
+    class NotificationApplication
+    class OrderCreatedListener
+    interface NotificationObserver
+    class NotificationService
+    class NotificationRepository
+    class NotificationServiceConfig
+    class Notification
+    class NotificationResponse
+
+    NotificationApplication --> NotificationServiceConfig
+    OrderCreatedListener --> OrderCreatedEvent
+    OrderCreatedListener --> NotificationObserver
+    NotificationObserver --> NotificationService
+    NotificationService --> NotificationRepository
+    NotificationService --> Notification
+    NotificationService --> NotificationResponse
+    NotificationRepository --> Notification
+}
+
+package "eventContracts" {
+    class OrderCreatedEvent
+    class EventMetadata
+    enum NotificationType
+
+    OrderCreatedEvent *-- EventMetadata
+    OrderCreatedEvent --> NotificationType
+}
+
+package "External and Infrastructure" {
+    class EasyPostApi <<external>>
+    class RabbitMq <<infrastructure>>
+    class PostgreSql <<infrastructure>>
+}
+
+EasyPostAdapter --> EasyPostApi : calls
+OrderCreatedPublisher --> RabbitMq : publishes
+RabbitMq --> OrderCreatedListener : delivers
+
+UserRepository --> PostgreSql : users schema
+ListingRepository --> PostgreSql : listings schema
+OrderRepository --> PostgreSql : orders schema
+ShippingRateRequestRepository --> PostgreSql : shipping schema
+ShippingRateRepository --> PostgreSql : shipping schema
+PaymentTransactionRepository --> PostgreSql : payments schema
+NotificationRepository --> PostgreSql : notifications schema
+
+OrderCreatedEvent ..> Order : event snapshot
+OrderCreatedEvent ..> Notification : notification data
+
+note right of ListingState
+State pattern:
+Listing behavior changes based
+on AVAILABLE, SOLD, or REMOVED.
+end note
+
+note right of ShippingRateProvider
+Adapter pattern:
+EasyPostAdapter hides the
+EasyPost client format.
+end note
+
+note right of PaymentProcessor
+Strategy pattern:
+Payment behavior can be selected
+without changing PaymentService.
+end note
+
+note right of PaymentProcessorFactory
+Factory Method pattern:
+Creates the selected payment
+processor implementation.
+end note
+
+note right of CheckoutFacade
+Facade pattern:
+Coordinates listing, shipping,
+payment, order, and messaging.
+end note
+
+note right of OrderCreatedListener
+Observer pattern:
+Notification consumers react to
+OrderCreated events from RabbitMQ.
+end note
+
+note right of CreateOrderCommand
+Command pattern:
+Represents the checkout action
+as a request object.
+end note
+
+@enduml

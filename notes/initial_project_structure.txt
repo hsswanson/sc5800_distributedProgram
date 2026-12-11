@@ -1,7 +1,7 @@
 marketplace/
 ├── pom.xml
 │
-├── marketplace-client/
+├── marketplaceClient/
 │   └── src/main/java/com/marketplace/client/
 │       ├── MarketplaceApplication.java
 │       ├── controller/
@@ -9,14 +9,14 @@ marketplace/
 │       ├── model/
 │       └── service/
 │
-├── api-gateway/
+├── apiGateway/
 │   └── src/main/java/com/marketplace/gateway/
 │       ├── GatewayApplication.java
 │       ├── controller/
 │       ├── routing/
 │       └── config/
 │
-├── user-service/
+├── userService/
 │   └── src/main/java/com/marketplace/user/
 │       ├── UserApplication.java
 │       ├── controller/
@@ -26,7 +26,7 @@ marketplace/
 │       ├── dto/
 │       └── config/
 │
-├── listing-service/
+├── listingService/
 │   └── src/main/java/com/marketplace/listing/
 │       ├── ListingApplication.java
 │       ├── controller/
@@ -41,7 +41,7 @@ marketplace/
 │       ├── dto/
 │       └── config/
 │
-├── order-service/
+├── orderService/
 │   └── src/main/java/com/marketplace/order/
 │       ├── OrderApplication.java
 │       ├── controller/
@@ -54,7 +54,7 @@ marketplace/
 │       ├── messaging/
 │       └── config/
 │
-├── shipping-service/
+├── shippingService/
 │   └── src/main/java/com/marketplace/shipping/
 │       ├── ShippingApplication.java
 │       ├── controller/
@@ -67,7 +67,7 @@ marketplace/
 │       ├── dto/
 │       └── config/
 │
-├── payment-service/
+├── paymentService/
 │   └── src/main/java/com/marketplace/payment/
 │       ├── PaymentApplication.java
 │       ├── service/
@@ -81,7 +81,7 @@ marketplace/
 │       ├── repository/
 │       └── dto/
 │
-├── notification-service/
+├── notificationService/
 │   └── src/main/java/com/marketplace/notification/
 │       ├── NotificationApplication.java
 │       ├── messaging/
@@ -91,7 +91,7 @@ marketplace/
 │       ├── repository/
 │       └── dto/
 │
-└── event-contracts/
+└── eventContracts/
     └── src/main/java/com/marketplace/events/
         ├── OrderCreatedEvent.java
         ├── EventMetadata.java
