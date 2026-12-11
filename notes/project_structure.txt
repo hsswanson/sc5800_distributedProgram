@@ -1,0 +1,98 @@
+marketplace/
+├── pom.xml
+│
+├── marketplace-client/
+│   └── src/main/java/com/marketplace/client/
+│       ├── MarketplaceApplication.java
+│       ├── controller/
+│       ├── view/
+│       ├── model/
+│       └── service/
+│
+├── api-gateway/
+│   └── src/main/java/com/marketplace/gateway/
+│       ├── GatewayApplication.java
+│       ├── controller/
+│       ├── routing/
+│       └── config/
+│
+├── user-service/
+│   └── src/main/java/com/marketplace/user/
+│       ├── UserApplication.java
+│       ├── controller/
+│       ├── service/
+│       ├── domain/
+│       ├── repository/
+│       ├── dto/
+│       └── config/
+│
+├── listing-service/
+│   └── src/main/java/com/marketplace/listing/
+│       ├── ListingApplication.java
+│       ├── controller/
+│       ├── service/
+│       ├── domain/
+│       │   ├── Listing.java
+│       │   ├── ListingState.java
+│       │   ├── AvailableState.java
+│       │   ├── SoldState.java
+│       │   └── RemovedState.java
+│       ├── repository/
+│       ├── dto/
+│       └── config/
+│
+├── order-service/
+│   └── src/main/java/com/marketplace/order/
+│       ├── OrderApplication.java
+│       ├── controller/
+│       ├── facade/
+│       ├── command/
+│       ├── service/
+│       ├── domain/
+│       ├── repository/
+│       ├── dto/
+│       ├── messaging/
+│       └── config/
+│
+├── shipping-service/
+│   └── src/main/java/com/marketplace/shipping/
+│       ├── ShippingApplication.java
+│       ├── controller/
+│       ├── service/
+│       ├── domain/
+│       ├── adapter/
+│       │   ├── ShippingRateProvider.java
+│       │   └── EasyPostAdapter.java
+│       ├── repository/
+│       ├── dto/
+│       └── config/
+│
+├── payment-service/
+│   └── src/main/java/com/marketplace/payment/
+│       ├── PaymentApplication.java
+│       ├── service/
+│       ├── strategy/
+│       │   ├── PaymentProcessor.java
+│       │   ├── SimulatedStripeProcessor.java
+│       │   └── SimulatedPayPalProcessor.java
+│       ├── factory/
+│       │   └── PaymentProcessorFactory.java
+│       ├── domain/
+│       ├── repository/
+│       └── dto/
+│
+├── notification-service/
+│   └── src/main/java/com/marketplace/notification/
+│       ├── NotificationApplication.java
+│       ├── messaging/
+│       ├── observer/
+│       ├── service/
+│       ├── domain/
+│       ├── repository/
+│       └── dto/
+│
+└── event-contracts/
+    └── src/main/java/com/marketplace/events/
+        ├── OrderCreatedEvent.java
+        ├── EventMetadata.java
+        └── NotificationType.java

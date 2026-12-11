@@ -1,6 +1,6 @@
 target/
 !.mvn/wrapper/maven-wrapper.jar
-!marketplaceCleint/src/main/**/target/
+!marketplaceClient/src/main/**/target/
 !**/src/test/**/target/
 .kotlin
 
@@ -29,7 +29,7 @@ target/
 /nbdist/
 /.nb-gradle/
 build/
-!marketplaceCleint/src/main/**/build/
+!marketplaceClient/src/main/**/build/
 !**/src/test/**/build/
 
 ### VS Code ###
