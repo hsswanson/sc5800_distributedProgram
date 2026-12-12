@@ -143,7 +143,7 @@ class CheckoutFacadeTest {
                 );
 
         order.verify(listingServiceClient)
-                .markListingSold(listingId, buyerId);
+                .markListingSold(listingId);
 
         order.verify(orderEventPublisher)
                 .publishOrderCreated(any());
@@ -211,7 +211,7 @@ class CheckoutFacadeTest {
                 .save(any(Order.class));
 
         verify(listingServiceClient, never())
-                .markListingSold(any(), any());
+                .markListingSold(any());
 
         verify(orderEventPublisher, never())
                 .publishOrderCreated(any());

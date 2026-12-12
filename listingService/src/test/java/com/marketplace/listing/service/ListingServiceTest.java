@@ -18,7 +18,6 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.never;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -27,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.never;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -46,16 +45,13 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class ListingServiceTest {
@@ -136,7 +132,7 @@ class ListingServiceTest {
     @Test
     void findListingReturnsListingWhenFound() {
         UUID listingId = UUID.randomUUID();
-        Listing expectedListing = org.mockito.Mockito.mock(Listing.class);
+        Listing expectedListing = mock(Listing.class);
 
         when(listingRepository.findById(listingId))
                 .thenReturn(Optional.of(expectedListing));
@@ -453,6 +449,26 @@ class ListingServiceTest {
 
         verify(listingRepository, never())
                 .save(any(Listing.class));
+    }
+
+    @Test
+    void sellsAvailableListing() {
+        UUID listingId = UUID.randomUUID();
+        Listing listing = mock(Listing.class);
+
+        when(listingRepository.findById(listingId))
+                .thenReturn(Optional.of(listing));
+
+        when(listingRepository.save(listing))
+                .thenReturn(listing);
+
+        Listing result =
+                listingService.sellListing(listingId);
+
+        assertEquals(listing, result);
+
+        verify(listing).sell();
+        verify(listingRepository).save(listing);
     }
 
 

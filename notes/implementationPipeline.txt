@@ -15,7 +15,7 @@ Shipping Service        //done
 ├── Shipping repository
 └── Shipping REST endpoint
 
-Payment Service
+Payment Service     //done
 ├── Payment transaction model
 ├── Strategy implementations
 ├── Factory Method

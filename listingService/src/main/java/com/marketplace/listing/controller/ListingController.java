@@ -81,6 +81,15 @@ public class ListingController {
         );
     }
 
+    @PostMapping("/{listingId}/sell")
+    public ResponseEntity<Void> sellListing(
+            @PathVariable UUID listingId
+    ) {
+        listingService.sellListing(listingId);
+
+        return ResponseEntity.noContent().build();
+    }
+
     private Category parseCategory(String category) {
         if (category == null || category.isBlank()) {
             return null;

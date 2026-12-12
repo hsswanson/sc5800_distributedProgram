@@ -71,8 +71,7 @@ public class CheckoutFacade {
         );
 
         listingServiceClient.markListingSold(
-                listing.id(),
-                command.buyerId()
+                listing.id()
         );
 
         orderEventPublisher.publishOrderCreated(

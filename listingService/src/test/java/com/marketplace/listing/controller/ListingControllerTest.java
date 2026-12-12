@@ -25,16 +25,13 @@ import com.marketplace.listing.exception.ListingStateException;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
-import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -46,7 +43,6 @@ import com.marketplace.listing.dto.CreateListingRequest;
 import org.springframework.http.MediaType;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -464,6 +460,21 @@ class ListingControllerTest {
                                 .content(validUpdateJson())
                 )
                 .andExpect(status().isConflict());
+    }
+    @Test
+    void sellsListing() throws Exception {
+        UUID listingId = UUID.randomUUID();
+
+        when(listingService.sellListing(listingId))
+                .thenReturn(mock(Listing.class));
+
+        mockMvc.perform(
+                        post("/api/listings/{listingId}/sell", listingId)
+                )
+                .andExpect(status().isNoContent());
+
+        verify(listingService)
+                .sellListing(listingId);
     }
 
     private String validUpdateJson() {

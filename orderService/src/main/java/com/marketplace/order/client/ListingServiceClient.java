@@ -10,8 +10,7 @@ public interface ListingServiceClient {
     );
 
     void markListingSold(
-            UUID listingId,
-            UUID buyerId
+            UUID listingId
     );
 
     record ListingSnapshot(

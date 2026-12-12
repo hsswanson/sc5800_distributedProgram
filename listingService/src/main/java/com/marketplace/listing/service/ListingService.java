@@ -136,4 +136,24 @@ public class ListingService {
         return listingRepository.save(listing);
     }
 
+    @Transactional
+    public Listing sellListing(UUID listingId) {
+        Listing listing =
+                listingRepository.findById(listingId)
+                        .orElseThrow(() ->
+                                new ListingNotFoundException(listingId)
+                        );
+
+        try {
+            listing.sell();
+        } catch (IllegalStateException exception) {
+            throw new ListingStateException(
+                    listingId,
+                    "Listing cannot be sold in its current state"
+            );
+        }
+
+        return listingRepository.save(listing);
+    }
+
 }
