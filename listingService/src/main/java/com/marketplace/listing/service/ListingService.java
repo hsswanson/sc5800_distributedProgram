@@ -4,7 +4,13 @@ import com.marketplace.listing.domain.Category;
 import com.marketplace.listing.domain.Listing;
 import com.marketplace.listing.repository.ListingRepository;
 import org.springframework.stereotype.Service;
+import com.marketplace.listing.dto.CreateListingRequest;
+import org.springframework.transaction.annotation.Transactional;
+import com.marketplace.listing.exception.ListingNotFoundException;
+import com.marketplace.listing.exception.ListingOwnershipException;
+import com.marketplace.listing.exception.ListingStateException;
 
+import java.util.UUID;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.List;
@@ -41,5 +47,51 @@ public class ListingService {
         return value.trim();
     }
 
+    @Transactional
+    public Listing createListing(CreateListingRequest request) {
+        Listing listing = new Listing(
+                request.sellerId(),
+                request.name(),
+                request.description(),
+                request.category(),
+                request.city(),
+                request.state(),
+                request.zipCode(),
+                request.price(),
+                request.weightOz(),
+                request.lengthIn(),
+                request.widthIn(),
+                request.heightIn()
+        );
+
+        return listingRepository.save(listing);
+    }
+
+    @Transactional
+    public Listing removeListing(
+            UUID listingId,
+            UUID currentUserId
+    ) {
+        Listing listing = listingRepository
+                .findById(listingId)
+                .orElseThrow(
+                        () -> new ListingNotFoundException(listingId)
+                );
+
+        if (!listing.getSellerId().equals(currentUserId)) {
+            throw new ListingOwnershipException(listingId);
+        }
+
+        try {
+            listing.remove();
+        } catch (IllegalStateException exception) {
+            throw new ListingStateException(
+                    listingId,
+                    exception.getMessage()
+            );
+        }
+
+        return listingRepository.save(listing);
+    }
 
 }

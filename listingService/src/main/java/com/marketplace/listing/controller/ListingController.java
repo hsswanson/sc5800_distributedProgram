@@ -11,6 +11,18 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
+import com.marketplace.listing.dto.CreateListingRequest;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.http.HttpStatus;
+
+import java.util.UUID;
 
 import java.util.UUID;
 
@@ -49,6 +61,26 @@ public class ListingController {
                 .orElseGet(
                         () -> ResponseEntity.notFound().build()
                 );
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public Listing createListing(
+            @Valid @RequestBody CreateListingRequest request
+    ) {
+        return listingService.createListing(request);
+    }
+
+    @DeleteMapping("/{listingId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removeListing(
+            @PathVariable UUID listingId,
+            @RequestHeader("X-User-Id") UUID currentUserId
+    ) {
+        listingService.removeListing(
+                listingId,
+                currentUserId
+        );
     }
 
     private Category parseCategory(String category) {

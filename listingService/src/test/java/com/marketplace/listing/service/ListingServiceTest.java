@@ -2,7 +2,20 @@ package com.marketplace.listing.service;
 
 import com.marketplace.listing.domain.Category;
 import com.marketplace.listing.domain.Listing;
+import com.marketplace.listing.domain.ListingStatus;
 import com.marketplace.listing.repository.ListingRepository;
+import com.marketplace.listing.exception.ListingNotFoundException;
+import com.marketplace.listing.exception.ListingOwnershipException;
+import com.marketplace.listing.exception.ListingStateException;
+
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -12,6 +25,17 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import com.marketplace.listing.dto.CreateListingRequest;
+import org.mockito.ArgumentCaptor;
+
+import java.math.BigDecimal;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -127,6 +151,187 @@ class ListingServiceTest {
         assertTrue(result.isEmpty());
 
         verify(listingRepository).findById(listingId);
+    }
+
+    @Test
+    void createListingBuildsAndSavesAvailableListing() {
+        UUID sellerId = UUID.randomUUID();
+
+        CreateListingRequest request =
+                new CreateListingRequest(
+                        sellerId,
+                        "Wooden Table",
+                        "Solid oak dining table",
+                        Category.FURNITURE,
+                        "Boston",
+                        "MA",
+                        "02115",
+                        new BigDecimal("45.00"),
+                        new BigDecimal("32.00"),
+                        new BigDecimal("10.00"),
+                        new BigDecimal("8.00"),
+                        new BigDecimal("4.00")
+                );
+
+        when(listingRepository.save(any(Listing.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        Listing result = listingService.createListing(request);
+
+        ArgumentCaptor<Listing> captor =
+                ArgumentCaptor.forClass(Listing.class);
+
+        verify(listingRepository).save(captor.capture());
+
+        Listing savedListing = captor.getValue();
+
+        assertSame(savedListing, result);
+        assertEquals(sellerId, savedListing.getSellerId());
+        assertEquals("Wooden Table", savedListing.getName());
+        assertEquals(Category.FURNITURE, savedListing.getCategory());
+        assertEquals(
+                ListingStatus.AVAILABLE,
+                savedListing.getStatus()
+        );
+        assertEquals(
+                new BigDecimal("45.00"),
+                savedListing.getPrice()
+        );
+    }
+
+    @Test
+    void ownerCanRemoveAvailableListing() {
+        UUID listingId = UUID.randomUUID();
+        UUID sellerId = UUID.randomUUID();
+
+        Listing listing = createListing(sellerId);
+
+        when(listingRepository.findById(listingId))
+                .thenReturn(Optional.of(listing));
+
+        when(listingRepository.save(listing))
+                .thenReturn(listing);
+
+        Listing result =
+                listingService.removeListing(
+                        listingId,
+                        sellerId
+                );
+
+        assertSame(listing, result);
+        assertEquals(
+                ListingStatus.REMOVED,
+                listing.getStatus()
+        );
+
+        verify(listingRepository).save(listing);
+    }
+
+    @Test
+    void nonOwnerCannotRemoveListing() {
+        UUID listingId = UUID.randomUUID();
+        UUID sellerId = UUID.randomUUID();
+        UUID differentUserId = UUID.randomUUID();
+
+        Listing listing = createListing(sellerId);
+
+        when(listingRepository.findById(listingId))
+                .thenReturn(Optional.of(listing));
+
+        assertThrows(
+                ListingOwnershipException.class,
+                () -> listingService.removeListing(
+                        listingId,
+                        differentUserId
+                )
+        );
+
+        verify(listingRepository, never())
+                .save(any(Listing.class));
+    }
+
+    @Test
+    void removingMissingListingFails() {
+        UUID listingId = UUID.randomUUID();
+        UUID sellerId = UUID.randomUUID();
+
+        when(listingRepository.findById(listingId))
+                .thenReturn(Optional.empty());
+
+        assertThrows(
+                ListingNotFoundException.class,
+                () -> listingService.removeListing(
+                        listingId,
+                        sellerId
+                )
+        );
+
+        verify(listingRepository, never())
+                .save(any(Listing.class));
+    }
+
+    @Test
+    void soldListingCannotBeRemoved() {
+        UUID listingId = UUID.randomUUID();
+        UUID sellerId = UUID.randomUUID();
+
+        Listing listing = createListing(sellerId);
+        listing.sell();
+
+        when(listingRepository.findById(listingId))
+                .thenReturn(Optional.of(listing));
+
+        assertThrows(
+                ListingStateException.class,
+                () -> listingService.removeListing(
+                        listingId,
+                        sellerId
+                )
+        );
+
+        verify(listingRepository, never())
+                .save(any(Listing.class));
+    }
+
+    @Test
+    void removedListingCannotBeRemovedAgain() {
+        UUID listingId = UUID.randomUUID();
+        UUID sellerId = UUID.randomUUID();
+
+        Listing listing = createListing(sellerId);
+        listing.remove();
+
+        when(listingRepository.findById(listingId))
+                .thenReturn(Optional.of(listing));
+
+        assertThrows(
+                ListingStateException.class,
+                () -> listingService.removeListing(
+                        listingId,
+                        sellerId
+                )
+        );
+
+        verify(listingRepository, never())
+                .save(any(Listing.class));
+    }
+
+
+    private Listing createListing(UUID sellerId) {
+        return new Listing(
+                sellerId,
+                "Wooden Table",
+                "Solid oak dining table",
+                Category.FURNITURE,
+                "Boston",
+                "MA",
+                "02115",
+                new BigDecimal("45.00"),
+                new BigDecimal("32.00"),
+                new BigDecimal("10.00"),
+                new BigDecimal("8.00"),
+                new BigDecimal("4.00")
+        );
     }
 
 }

@@ -1,0 +1,46 @@
+Listing Service
+├── Finish edit listing
+├── Add administrator removal support
+└── Add DTO response mapping
+
+User Service
+├── User domain model
+├── Contact and payment preferences
+├── User repository
+└── User REST endpoints
+
+Shipping Service
+├── Shipping request/rate models
+├── EasyPost adapter
+├── Shipping repository
+└── Shipping REST endpoint
+
+Payment Service
+├── Payment transaction model
+├── Strategy implementations
+├── Factory Method
+└── Payment REST endpoint
+
+Order Service
+├── Order model
+├── Checkout Facade
+├── Command object
+├── Internal service clients
+└── RabbitMQ event publisher
+
+Notification Service
+├── Notification model
+├── RabbitMQ listener
+├── Observer implementation
+├── Idempotency handling
+└── Buyer/seller notifications
+
+JavaFX Client
+├── User selection screen
+├── Listing search
+├── Listing details
+├── Shipping selection
+└── Checkout screen
+
+API Gateway
+└── Route client requests to backend services
