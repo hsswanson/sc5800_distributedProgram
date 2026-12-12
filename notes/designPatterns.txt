@@ -1,0 +1,21 @@
+1. State
+   - listingService
+   - Listing behavior changes between AVAILABLE, SOLD, and REMOVED.
+2. Strategy
+   - paymentService
+   - Different simulated payment processors use interchangeable strategies.
+3. Adapter
+   - shippingService
+   - EasyPostAdapter converts our shipping interface to EasyPost’s API.
+4. Factory Method
+   - paymentService
+   - PaymentProcessorFactory creates the selected payment strategy.
+5. Observer
+   - notificationService
+   - Notification consumers react to OrderCreated events from RabbitMQ.
+6. Command
+   - orderService
+   - CreateOrderCommand represents the checkout action as an object.
+7. Facade
+   - orderService
+   - CheckoutFacade coordinates listing, shipping, payment, order persistence, and event publishing.

@@ -7,6 +7,18 @@ import com.marketplace.listing.repository.ListingRepository;
 import com.marketplace.listing.exception.ListingNotFoundException;
 import com.marketplace.listing.exception.ListingOwnershipException;
 import com.marketplace.listing.exception.ListingStateException;
+import com.marketplace.listing.dto.UpdateListingRequest;
+import com.marketplace.listing.exception.ListingNotFoundException;
+import com.marketplace.listing.exception.ListingOwnershipException;
+import com.marketplace.listing.exception.ListingStateException;
+
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -316,6 +328,133 @@ class ListingServiceTest {
                 .save(any(Listing.class));
     }
 
+    @Test
+    void ownerCanUpdateAvailableListing() {
+        UUID listingId = UUID.randomUUID();
+        UUID sellerId = UUID.randomUUID();
+
+        Listing listing = createListing(sellerId);
+        UpdateListingRequest request = updateRequest();
+
+        when(listingRepository.findById(listingId))
+                .thenReturn(Optional.of(listing));
+
+        when(listingRepository.save(listing))
+                .thenReturn(listing);
+
+        Listing result = listingService.updateListing(
+                listingId,
+                sellerId,
+                request
+        );
+
+        assertSame(listing, result);
+        assertEquals("Updated Table", listing.getName());
+        assertEquals(
+                Category.ANTIQUES,
+                listing.getCategory()
+        );
+        assertEquals(
+                new BigDecimal("60.00"),
+                listing.getPrice()
+        );
+
+        verify(listingRepository).save(listing);
+    }
+
+    @Test
+    void nonOwnerCannotUpdateListing() {
+        UUID listingId = UUID.randomUUID();
+        UUID sellerId = UUID.randomUUID();
+        UUID differentUserId = UUID.randomUUID();
+
+        Listing listing = createListing(sellerId);
+
+        when(listingRepository.findById(listingId))
+                .thenReturn(Optional.of(listing));
+
+        assertThrows(
+                ListingOwnershipException.class,
+                () -> listingService.updateListing(
+                        listingId,
+                        differentUserId,
+                        updateRequest()
+                )
+        );
+
+        verify(listingRepository, never())
+                .save(any(Listing.class));
+    }
+
+    @Test
+    void soldListingCannotBeUpdated() {
+        UUID listingId = UUID.randomUUID();
+        UUID sellerId = UUID.randomUUID();
+
+        Listing listing = createListing(sellerId);
+        listing.sell();
+
+        when(listingRepository.findById(listingId))
+                .thenReturn(Optional.of(listing));
+
+        assertThrows(
+                ListingStateException.class,
+                () -> listingService.updateListing(
+                        listingId,
+                        sellerId,
+                        updateRequest()
+                )
+        );
+
+        verify(listingRepository, never())
+                .save(any(Listing.class));
+    }
+
+    @Test
+    void removedListingCannotBeUpdated() {
+        UUID listingId = UUID.randomUUID();
+        UUID sellerId = UUID.randomUUID();
+
+        Listing listing = createListing(sellerId);
+        listing.remove();
+
+        when(listingRepository.findById(listingId))
+                .thenReturn(Optional.of(listing));
+
+        assertThrows(
+                ListingStateException.class,
+                () -> listingService.updateListing(
+                        listingId,
+                        sellerId,
+                        updateRequest()
+                )
+        );
+
+        verify(listingRepository, never())
+                .save(any(Listing.class));
+    }
+
+    @Test
+    void missingListingCannotBeUpdated() {
+        UUID listingId = UUID.randomUUID();
+        UUID sellerId = UUID.randomUUID();
+
+        when(listingRepository.findById(listingId))
+                .thenReturn(Optional.empty());
+
+        assertThrows(
+                ListingNotFoundException.class,
+                () -> listingService.updateListing(
+                        listingId,
+                        sellerId,
+                        updateRequest()
+                )
+        );
+
+        verify(listingRepository, never())
+                .save(any(Listing.class));
+    }
+
 
     private Listing createListing(UUID sellerId) {
         return new Listing(
@@ -331,6 +470,22 @@ class ListingServiceTest {
                 new BigDecimal("10.00"),
                 new BigDecimal("8.00"),
                 new BigDecimal("4.00")
+        );
+    }
+
+    private UpdateListingRequest updateRequest() {
+        return new UpdateListingRequest(
+                "Updated Table",
+                "Updated description",
+                Category.ANTIQUES,
+                "Cambridge",
+                "MA",
+                "02139",
+                new BigDecimal("60.00"),
+                new BigDecimal("40.00"),
+                new BigDecimal("12.00"),
+                new BigDecimal("9.00"),
+                new BigDecimal("5.00")
         );
     }
 

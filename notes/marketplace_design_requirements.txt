@@ -1,0 +1,556 @@
+MARKETPLACE DESIGN REQUIREMENTS
+===============================
+
+This document records the design requirements and decisions made so far for
+the distributed Java marketplace application.
+
+
+1. APPLICATION PURPOSE
+======================
+
+The application is a digital marketplace for generic physical goods in the
+style of a yard-sale or Craigslist-style marketplace.
+
+Users can:
+- Select a simulated user profile.
+- Create listings for individual items.
+- Search available listings.
+- View listing details.
+- Edit their own available listings.
+- Remove their own available listings.
+- Request shipping-rate options.
+- Complete a simulated purchase.
+- Receive simulated buyer or seller notifications.
+
+
+2. TECHNOLOGY REQUIREMENTS
+==========================
+
+The entire project is written in Java.
+
+Selected technology stack:
+- Java 25
+- Spring Boot 4.2
+- JavaFX 27 for the desktop client
+- Maven
+- PostgreSQL
+- RabbitMQ
+- EasyPost Java client
+- Docker Compose for local infrastructure
+
+The project uses a Maven multi-module structure with camelCase module names:
+- marketplaceClient
+- apiGateway
+- userService
+- listingService
+- orderService
+- shippingService
+- paymentService
+- notificationService
+- eventContracts
+
+Java package names remain lowercase according to normal Java conventions.
+
+
+3. AUTHENTICATION AND USER SELECTION
+====================================
+
+Real password authentication is intentionally omitted.
+
+The JavaFX splash screen displays available user profiles. Selecting a profile
+sets the current simulated user ID for the session.
+
+The selected user may act as both a buyer and a seller.
+
+The simulated current user may be represented in requests with:
+
+X-User-Id: user-id
+
+No passwords, password hashes, payment credentials, card numbers, or bank
+details are stored.
+
+
+4. USER REQUIREMENTS
+====================
+
+Users contain:
+- id
+- name
+- email
+- phone
+- preferred contact method
+- preferred simulated payment processor
+- administrator flag
+- createdAt
+
+Allowed contact methods:
+- EMAIL
+- PHONE
+
+Allowed simulated payment processors:
+- SIMULATED_STRIPE
+- SIMULATED_PAYPAL
+
+The User Service owns user data and the users PostgreSQL schema.
+
+
+5. LISTING REQUIREMENTS
+=======================
+
+Every listing represents exactly one physical item.
+
+Each listing contains:
+- id
+- sellerId
+- name
+- description
+- category
+- city
+- state
+- zipCode
+- price
+- weightOz
+- lengthIn
+- widthIn
+- heightIn
+- status
+- createdAt
+- updatedAt
+
+Price requirements:
+- Prices use U.S. dollars.
+- Java uses BigDecimal.
+- PostgreSQL uses NUMERIC(10,2).
+- Price must be zero or greater.
+
+Package requirements:
+- Weight is measured in ounces.
+- Dimensions are measured in inches.
+- Weight must be greater than zero.
+- Length must be greater than zero.
+- Width must be greater than zero.
+- Height must be greater than zero.
+- Package information is required for every listing.
+
+Allowed categories:
+- ANTIQUES
+- APPLIANCES
+- BOOKS_AND_MEDIA
+- CLOTHING_AND_ACCESSORIES
+- ELECTRONICS
+- FURNITURE
+- HOME_AND_GARDEN
+- JEWELRY
+- SPORTS_AND_OUTDOORS
+- TOOLS
+- TOYS_AND_GAMES
+- OTHER
+
+The JavaFX client uses a category dropdown. Listing creation does not allow
+arbitrary category text. Listing search includes an All Categories option.
+
+Allowed listing statuses:
+- AVAILABLE
+- SOLD
+- REMOVED
+
+New listings begin as AVAILABLE.
+
+Removing a listing is a soft delete. The database row remains, but the status
+changes to REMOVED.
+
+Vehicles are excluded because the marketplace is shipping-only and vehicle
+shipping would require a separate workflow.
+
+
+6. LISTING OWNERSHIP RULES
+==========================
+
+- A seller may create listings.
+- Only the seller who created a listing may edit it.
+- Only the seller may remove their own AVAILABLE listing.
+- Administrators may remove eligible listings.
+- Buyers may view listings but cannot edit or remove them.
+- SOLD listings cannot be edited.
+- SOLD listings cannot be removed through the normal seller flow.
+- REMOVED listings cannot be edited or purchased.
+- SOLD listings cannot be purchased again.
+
+
+7. LISTING SEARCH REQUIREMENTS
+==============================
+
+Search supports:
+- Exact category matching.
+- Partial name matching.
+- Description keyword matching.
+
+Search rules:
+- Text matching is case-insensitive.
+- Category matching is exact but case-insensitive.
+- A partial category such as Furn does not match Furniture.
+- Name matching is partial.
+- Description keyword matching is partial.
+- Multiple search criteria use AND logic.
+- Only AVAILABLE listings appear in normal search results.
+- No results return an empty result rather than an error.
+
+Primary endpoint:
+
+GET /api/listings
+
+Examples:
+- GET /api/listings
+- GET /api/listings?category=Furniture
+- GET /api/listings?name=table
+- GET /api/listings?keyword=oak
+- GET /api/listings?category=Furniture&name=table&keyword=oak
+
+
+8. LISTING REST OPERATIONS
+==========================
+
+Create listing:
+
+POST /api/listings
+
+View listing details:
+
+GET /api/listings/{listingId}
+
+Update listing:
+
+PUT /api/listings/{listingId}
+X-User-Id: seller-id
+
+Remove listing:
+
+DELETE /api/listings/{listingId}
+X-User-Id: seller-id
+
+Expected response behavior:
+- Successful creation: HTTP 201 Created.
+- Successful update: HTTP 200 OK.
+- Successful removal: HTTP 204 No Content.
+- Missing resource: HTTP 404 Not Found.
+- Invalid request: HTTP 400 Bad Request.
+- Non-owner request: HTTP 403 Forbidden.
+- Invalid listing state: HTTP 409 Conflict.
+
+
+9. SHIPPING REQUIREMENTS
+========================
+
+The marketplace supports shipping only. Local pickup is not included.
+
+The Shipping Service uses:
+- Seller city, state, and ZIP as the origin.
+- Buyer-provided recipient name, city, state, and ZIP as the destination.
+- Listing weight and dimensions as the package data.
+
+The buyer must provide:
+- destinationName
+- destinationCity
+- destinationState
+- destinationZipCode
+
+The Shipping Service calls the external EasyPost API through the EasyPost
+Java client.
+
+The application hides EasyPost-specific request and response formats behind a
+ShippingRateProvider interface and EasyPostAdapter implementation.
+
+Each returned shipping rate includes:
+- rateId
+- carrier
+- serviceName
+- price
+- estimatedDeliveryDays
+
+Shipping-rate endpoint:
+
+POST /api/shipping/rates
+
+Shipping failures:
+- Invalid destination: reject request without calling EasyPost.
+- Invalid package information: reject request without calling EasyPost.
+- SOLD or REMOVED listing: reject request.
+- EasyPost unavailable: return a shipping-provider error and prevent checkout.
+
+
+10. SIMULATED CHECKOUT REQUIREMENTS
+===================================
+
+No real payment provider is contacted.
+
+The buyer:
+1. Selects an AVAILABLE listing.
+2. Enters a shipping destination.
+3. Requests shipping rates.
+4. Selects a shipping option.
+5. Reviews item price, shipping price, and total price.
+6. Submits the simulated purchase.
+
+The Order Service:
+1. Validates the selected shipping rate.
+2. Confirms the listing is still AVAILABLE.
+3. Changes the listing status to SOLD.
+4. Calls the Payment Service.
+5. Receives a simulated transaction reference.
+6. Saves the order.
+7. Publishes an OrderCreated event through RabbitMQ.
+8. Returns the completed order to the client.
+
+The checkout endpoint is:
+
+POST /api/orders
+
+The order stores a historical snapshot of:
+- buyerId
+- sellerId
+- listingId
+- item name
+- item price
+- origin
+- destination
+- package weight and dimensions
+- carrier
+- shipping service
+- shipping price
+- expected delivery time
+- total price
+- selected simulated payment processor
+- transaction reference
+- order status
+- createdAt
+
+The order does not store payment status or real payment credentials.
+
+The initial order status is CREATED.
+
+
+11. RABBITMQ REQUIREMENTS
+=========================
+
+RabbitMQ is used for asynchronous post-checkout communication.
+
+The Order Service publishes:
+
+OrderCreated
+
+The event contains:
+- eventId
+- event metadata
+- orderId
+- listingId
+- buyerId
+- sellerId
+- item information
+- pricing information
+- shipping option
+- expected delivery information
+- transaction reference
+
+RabbitMQ routes the event to separate notification queues:
+- buyer-notification.queue
+- seller-notification.queue
+
+The Notification Service consumes the event and records simulated
+notifications.
+
+Message behavior:
+- A notification message is acknowledged after successful processing.
+- A failed message is not acknowledged and may be redelivered.
+- Duplicate events must not create duplicate notifications.
+- Notification processing is idempotent.
+
+
+12. BUYER NOTIFICATION REQUIREMENTS
+===================================
+
+The buyer confirmation includes:
+- order ID
+- item name
+- item price
+- shipping price
+- total price
+- shipping carrier
+- shipping service
+- expected delivery time
+- payment processor
+- simulated transaction reference
+
+The notification uses the buyer's preferred contact method.
+
+Actual email or phone delivery is not required; notifications may be recorded
+as simulated records.
+
+
+13. SELLER NOTIFICATION REQUIREMENTS
+====================================
+
+The seller notification includes:
+- sold item name
+- order ID
+- sale amount
+- seller's preferred contact method
+
+Actual email or phone delivery is not required; notifications may be recorded
+as simulated records.
+
+
+14. SERVICE BOUNDARIES AND DATA OWNERSHIP
+=========================================
+
+API Gateway:
+- Receives client REST requests.
+- Routes requests to backend services.
+- Owns no business data.
+
+User Service:
+- Owns users and user preferences.
+- Owns the users PostgreSQL schema.
+
+Listing Service:
+- Owns listings, categories, and listing state.
+- Owns the listings PostgreSQL schema.
+
+Order Service:
+- Owns checkout orchestration and orders.
+- Owns the orders PostgreSQL schema.
+
+Shipping Service:
+- Owns shipping-rate requests and returned rates.
+- Owns the shipping PostgreSQL schema.
+- Owns the EasyPost integration.
+
+Payment Service:
+- Owns simulated payment transactions.
+- Owns the payments PostgreSQL schema.
+
+Notification Service:
+- Owns notification records and idempotency tracking.
+- Owns the notifications PostgreSQL schema.
+
+RabbitMQ:
+- Owns messages and queues, not business records.
+
+Services do not directly query another service's schema. Cross-service data is
+accessed through REST calls or RabbitMQ events.
+
+
+15. COMMUNICATION REQUIREMENTS
+==============================
+
+Use synchronous REST when the caller needs an immediate result:
+- Search listings.
+- View listing details.
+- Create, update, or remove a listing.
+- Request shipping rates.
+- Validate the selected shipping rate.
+- Mark a listing SOLD.
+- Create a simulated payment transaction.
+- Save and confirm an order.
+
+Use RabbitMQ when work can happen after the main request:
+- Publish OrderCreated.
+- Notify the buyer.
+- Notify the seller.
+- Retry failed notification processing.
+
+
+16. POSTGRESQL REQUIREMENTS
+===========================
+
+Use one PostgreSQL database server with separate schemas:
+- users
+- listings
+- orders
+- shipping
+- payments
+- notifications
+
+Each service accesses only its own schema.
+
+Money uses:
+- PostgreSQL NUMERIC(10,2)
+- Java BigDecimal
+
+Identifiers use UUID values.
+
+Timestamps use timestamp values with time-zone support and map to
+java.time.OffsetDateTime.
+
+
+17. DESIGN PATTERN REQUIREMENTS
+================================
+
+The seven GoF patterns are:
+
+State:
+- Listing state classes represent AVAILABLE, SOLD, and REMOVED behavior.
+
+Strategy:
+- PaymentProcessor implementations represent simulated payment choices.
+
+Adapter:
+- EasyPostAdapter hides the external EasyPost client format.
+
+Factory Method:
+- PaymentProcessorFactory creates the selected payment strategy.
+
+Observer:
+- Notification consumers react to OrderCreated events.
+
+Command:
+- CreateOrderCommand represents checkout as an action object.
+
+Facade:
+- CheckoutFacade coordinates the checkout workflow.
+
+The Repository pattern is also used for database access, but it is a supporting
+pattern and is not counted as one of the seven GoF patterns.
+
+
+18. TESTING REQUIREMENTS
+========================
+
+Each service receives unit and integration tests appropriate to its role.
+
+Listing tests include:
+- Listing state transitions.
+- Repository search behavior.
+- Service search behavior.
+- Service create, update, and remove behavior.
+- Controller HTTP behavior.
+- DTO validation.
+
+User tests include:
+- User validation.
+- User repository behavior.
+- User service behavior.
+
+Integration tests may use H2 for isolated JPA tests while PostgreSQL remains
+the production and local infrastructure database.
+
+Tests must cover:
+- Successful behavior.
+- Invalid input.
+- Missing records.
+- Ownership violations.
+- Invalid listing states.
+- External API failures.
+- Message retries.
+- Duplicate-event idempotency.
+
+
+19. ARCHITECTURE RATIONALE
+==========================
+
+The distributed architecture was selected to provide clear service boundaries,
+separate data ownership, synchronous REST communication for immediate
+operations, and asynchronous RabbitMQ communication for follow-up work.
+
+The architecture also provides meaningful locations for the seven GoF
+patterns, while remaining small enough for a classroom implementation.
+

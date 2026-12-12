@@ -287,4 +287,30 @@ public class Listing {
     public OffsetDateTime getUpdatedAt() {
         return updatedAt;
     }
+
+    public void updateDetails(
+            String name,
+            String description,
+            Category category,
+            String city,
+            String state,
+            String zipCode,
+            BigDecimal price,
+            BigDecimal weightOz,
+            BigDecimal lengthIn,
+            BigDecimal widthIn,
+            BigDecimal heightIn
+    ) {
+        this.name = name;
+        this.description = description;
+        this.category = category;
+        this.city = city;
+        this.state = state;
+        this.zipCode = zipCode;
+        this.price = price;
+        this.weightOz = weightOz;
+        this.lengthIn = lengthIn;
+        this.widthIn = widthIn;
+        this.heightIn = heightIn;
+    }
 }

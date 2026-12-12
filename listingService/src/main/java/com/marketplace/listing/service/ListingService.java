@@ -2,6 +2,8 @@ package com.marketplace.listing.service;
 
 import com.marketplace.listing.domain.Category;
 import com.marketplace.listing.domain.Listing;
+import com.marketplace.listing.domain.ListingStatus;
+import com.marketplace.listing.dto.UpdateListingRequest;
 import com.marketplace.listing.repository.ListingRepository;
 import org.springframework.stereotype.Service;
 import com.marketplace.listing.dto.CreateListingRequest;
@@ -90,6 +92,46 @@ public class ListingService {
                     exception.getMessage()
             );
         }
+
+        return listingRepository.save(listing);
+    }
+
+    @Transactional
+    public Listing updateListing(
+            UUID listingId,
+            UUID currentUserId,
+            UpdateListingRequest request
+    ) {
+        Listing listing = listingRepository
+                .findById(listingId)
+                .orElseThrow(
+                        () -> new ListingNotFoundException(listingId)
+                );
+
+        if (!listing.getSellerId().equals(currentUserId)) {
+            throw new ListingOwnershipException(listingId);
+        }
+
+        if (listing.getStatus() != ListingStatus.AVAILABLE) {
+            throw new ListingStateException(
+                    listingId,
+                    "Only available listings can be edited."
+            );
+        }
+
+        listing.updateDetails(
+                request.name(),
+                request.description(),
+                request.category(),
+                request.city(),
+                request.state(),
+                request.zipCode(),
+                request.price(),
+                request.weightOz(),
+                request.lengthIn(),
+                request.widthIn(),
+                request.heightIn()
+        );
 
         return listingRepository.save(listing);
     }

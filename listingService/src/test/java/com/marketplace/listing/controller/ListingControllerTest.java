@@ -3,6 +3,7 @@ package com.marketplace.listing.controller;
 import com.marketplace.listing.domain.Category;
 import com.marketplace.listing.domain.Listing;
 import com.marketplace.listing.dto.CreateListingRequest;
+import com.marketplace.listing.dto.UpdateListingRequest;
 import com.marketplace.listing.service.ListingService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -17,6 +18,15 @@ import java.util.UUID;
 import com.marketplace.listing.exception.ListingOwnershipException;
 
 import java.util.UUID;
+import com.marketplace.listing.exception.ListingNotFoundException;
+import com.marketplace.listing.exception.ListingOwnershipException;
+import com.marketplace.listing.exception.ListingStateException;
+
+import java.util.UUID;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -297,6 +307,181 @@ class ListingControllerTest {
                         delete("/api/listings/{listingId}", listingId)
                 )
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void updateListingReturns200ForValidRequest()
+            throws Exception {
+
+        UUID listingId = UUID.randomUUID();
+        UUID sellerId = UUID.randomUUID();
+
+        Listing updatedListing = new Listing(
+                sellerId,
+                "Updated Table",
+                "Updated description",
+                Category.ANTIQUES,
+                "Cambridge",
+                "MA",
+                "02139",
+                new BigDecimal("60.00"),
+                new BigDecimal("40.00"),
+                new BigDecimal("12.00"),
+                new BigDecimal("9.00"),
+                new BigDecimal("5.00")
+        );
+
+        when(listingService.updateListing(
+                any(UUID.class),
+                any(UUID.class),
+                any(UpdateListingRequest.class)
+        )).thenReturn(updatedListing);
+
+        mockMvc.perform(
+                        put("/api/listings/{listingId}", listingId)
+                                .header("X-User-Id", sellerId.toString())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(validUpdateJson())
+                )
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void updateListingReturns400WhenUserHeaderIsMissing()
+            throws Exception {
+
+        UUID listingId = UUID.randomUUID();
+
+        mockMvc.perform(
+                        put("/api/listings/{listingId}", listingId)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(validUpdateJson())
+                )
+                .andExpect(status().isBadRequest());
+    }
+    @Test
+    void updateListingReturns400ForInvalidRequest()
+            throws Exception {
+
+        UUID listingId = UUID.randomUUID();
+        UUID sellerId = UUID.randomUUID();
+
+        String invalidRequest = """
+            {
+                "name": "",
+                "description": "Updated description",
+                "category": "FURNITURE",
+                "city": "Boston",
+                "state": "MA",
+                "zipCode": "02115",
+                "price": 45.00,
+                "weightOz": 32.00,
+                "lengthIn": 10.00,
+                "widthIn": 8.00,
+                "heightIn": 4.00
+            }
+            """;
+
+        mockMvc.perform(
+                        put("/api/listings/{listingId}", listingId)
+                                .header("X-User-Id", sellerId.toString())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(invalidRequest)
+                )
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void updateListingReturns403ForNonOwner()
+            throws Exception {
+
+        UUID listingId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+
+        when(listingService.updateListing(
+                any(UUID.class),
+                any(UUID.class),
+                any(UpdateListingRequest.class)
+        )).thenThrow(
+                new ListingOwnershipException(listingId)
+        );
+
+        mockMvc.perform(
+                        put("/api/listings/{listingId}", listingId)
+                                .header("X-User-Id", userId.toString())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(validUpdateJson())
+                )
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void updateListingReturns404WhenListingDoesNotExist()
+            throws Exception {
+
+        UUID listingId = UUID.randomUUID();
+        UUID sellerId = UUID.randomUUID();
+
+        when(listingService.updateListing(
+                any(UUID.class),
+                any(UUID.class),
+                any(UpdateListingRequest.class)
+        )).thenThrow(
+                new ListingNotFoundException(listingId)
+        );
+
+        mockMvc.perform(
+                        put("/api/listings/{listingId}", listingId)
+                                .header("X-User-Id", sellerId.toString())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(validUpdateJson())
+                )
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void updateListingReturns409ForInvalidListingState()
+            throws Exception {
+
+        UUID listingId = UUID.randomUUID();
+        UUID sellerId = UUID.randomUUID();
+
+        when(listingService.updateListing(
+                any(UUID.class),
+                any(UUID.class),
+                any(UpdateListingRequest.class)
+        )).thenThrow(
+                new ListingStateException(
+                        listingId,
+                        "Only available listings can be edited."
+                )
+        );
+
+        mockMvc.perform(
+                        put("/api/listings/{listingId}", listingId)
+                                .header("X-User-Id", sellerId.toString())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(validUpdateJson())
+                )
+                .andExpect(status().isConflict());
+    }
+
+    private String validUpdateJson() {
+        return """
+            {
+                "name": "Updated Table",
+                "description": "Updated description",
+                "category": "ANTIQUES",
+                "city": "Cambridge",
+                "state": "MA",
+                "zipCode": "02139",
+                "price": 60.00,
+                "weightOz": 40.00,
+                "lengthIn": 12.00,
+                "widthIn": 9.00,
+                "heightIn": 5.00
+            }
+            """;
     }
 
 }
