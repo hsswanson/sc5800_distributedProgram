@@ -1,15 +1,15 @@
-Listing Service
+Listing Service     //done
 ├── Finish edit listing
 ├── Add administrator removal support
 └── Add DTO response mapping
 
-User Service
+User Service        //done
 ├── User domain model
 ├── Contact and payment preferences
 ├── User repository
 └── User REST endpoints
 
-Shipping Service
+Shipping Service        //done
 ├── Shipping request/rate models
 ├── EasyPost adapter
 ├── Shipping repository
