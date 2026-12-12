@@ -1,0 +1,97 @@
+@startuml marketplace_final_sequence_uml
+
+title SC5800 Distributed Marketplace - Final Checkout Sequence
+
+autonumber
+skinparam responseMessageBelowArrow true
+skinparam sequenceMessageAlign center
+
+actor Buyer
+boundary "Marketplace Client" as Client
+control "API Gateway" as Gateway
+control "OrderController" as OrderController
+control "CreateOrderCommandHandler" as CommandHandler
+control "CheckoutFacade" as CheckoutFacade
+participant "ListingServiceClient" as ListingClient
+participant "Listing Service" as ListingService
+database "OrderRepository" as OrderRepository
+participant "PaymentServiceClient" as PaymentClient
+participant "Payment Service" as PaymentService
+control "PaymentStrategyFactory" as Factory
+control "PaymentStrategy" as Strategy
+participant "OrderEventPublisher" as Publisher
+queue "RabbitMQ" as RabbitMQ
+participant "Notification Service" as NotificationService
+actor Seller
+
+== Shipping rate selection ==
+
+Buyer -> Client: Enter destination and package details
+Client -> Gateway: POST /api/shipping/rates
+Gateway -> ListingService: Request shipping rates
+ListingService --> Gateway: Return available rates
+Gateway --> Client: Display carrier and service options
+Buyer -> Client: Select shipping option
+
+== Checkout ==
+
+Buyer -> Client: Submit checkout command
+Client -> Gateway: POST /api/orders
+Gateway -> OrderController: Forward checkout request
+OrderController -> CommandHandler: execute(CreateOrderCommand)
+CommandHandler -> CheckoutFacade: checkout(command)
+
+CheckoutFacade -> ListingClient: getAvailableListing(listingId)
+ListingClient -> ListingService: GET /api/listings/{listingId}
+alt Listing is unavailable
+    ListingService --> ListingClient: 409 Conflict / unavailable
+    ListingClient --> CheckoutFacade: Failure
+    CheckoutFacade --> OrderController: Reject checkout
+    OrderController --> Gateway: 409 Conflict
+    Gateway --> Client: Show unavailable listing
+else Listing is available
+    ListingService --> ListingClient: ListingSnapshot
+    ListingClient --> CheckoutFacade: ListingSnapshot
+end
+
+CheckoutFacade -> CheckoutFacade: Calculate item price + shipping cost
+CheckoutFacade -> OrderRepository: Save order snapshot
+OrderRepository --> CheckoutFacade: Saved Order with orderId
+
+CheckoutFacade -> PaymentClient: processPayment(orderId, buyerId, total, processor)
+PaymentClient -> PaymentService: POST /api/payments
+alt Payment fails
+    PaymentService --> PaymentClient: Payment error
+    PaymentClient --> CheckoutFacade: Failure
+    CheckoutFacade --> OrderController: Reject checkout
+    OrderController --> Gateway: Payment error
+    Gateway --> Client: Show payment failure
+else Payment succeeds
+    PaymentService -> Factory: createStrategy(processor)
+    Factory --> PaymentService: PaymentStrategy
+    PaymentService -> Strategy: processPayment(orderId, buyerId, amount)
+    Strategy --> PaymentService: PaymentResult
+    PaymentService --> PaymentClient: Payment response
+    PaymentClient --> CheckoutFacade: PaymentResult
+end
+
+CheckoutFacade -> ListingClient: markListingSold(listingId)
+ListingClient -> ListingService: POST /api/listings/{listingId}/sell
+ListingService -> ListingService: AVAILABLE -> SOLD
+ListingService --> ListingClient: 204 No Content
+ListingClient --> CheckoutFacade: Listing sold
+
+CheckoutFacade -> Publisher: publishOrderCreated(event)
+Publisher -> RabbitMQ: Publish OrderCreatedEvent
+RabbitMQ -> NotificationService: Deliver event
+NotificationService -> NotificationService: Ensure event is processed once
+NotificationService -> Buyer: Send purchase confirmation
+NotificationService -> Seller: Send item-sold notification
+
+CheckoutFacade --> CommandHandler: Completed Order
+CommandHandler --> OrderController: Order
+OrderController --> Gateway: 201 Created
+Gateway --> Client: Order confirmation
+Client --> Buyer: Display confirmation with shipping details
+
+@enduml

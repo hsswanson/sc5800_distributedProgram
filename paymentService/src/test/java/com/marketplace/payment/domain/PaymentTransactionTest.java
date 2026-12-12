@@ -6,8 +6,7 @@ import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.*;
 
 class PaymentTransactionTest {
 
@@ -57,11 +56,8 @@ class PaymentTransactionTest {
                 OffsetDateTime.now();
 
         assertNotNull(transaction.getCreatedAt());
-        assertEquals(
-                true,
-                !transaction.getCreatedAt().isBefore(before)
-                        && !transaction.getCreatedAt().isAfter(after)
-        );
+        assertTrue(!transaction.getCreatedAt().isBefore(before)
+                && !transaction.getCreatedAt().isAfter(after));
     }
 
     @Test
