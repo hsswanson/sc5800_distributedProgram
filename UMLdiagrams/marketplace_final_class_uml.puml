@@ -1,0 +1,400 @@
+@startuml marketplace_final_class_uml
+
+title SC5800 Distributed Marketplace - Final Class Diagram
+
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam linetype ortho
+
+package "apiGateway" {
+    class GatewayApplication {
+        +main(args: String[]): void
+    }
+}
+
+package "marketplaceClient" {
+    class MarketPlaceApplication {
+        +main(args: String[]): void
+    }
+}
+
+package "eventContracts" {
+    class EventMetadata
+    class NotificationType
+    class "OrderCreatedEvent" as ContractOrderCreatedEvent
+}
+
+package "userService" {
+    class UserApplication {
+        +main(args: String[]): void
+    }
+
+    package "domain" {
+        class User {
+            -id: UUID
+            -name: String
+            -email: String
+            -phone: String
+            -preferredContactMethod: ContactMethod
+            -preferredPaymentProcessor: UserPaymentProcessor
+            -admin: Boolean
+            -createdAt: OffsetDateTime
+        }
+        enum ContactMethod {
+            EMAIL
+            PHONE
+        }
+        enum UserPaymentProcessor {
+            SIMULATED_STRIPE
+            SIMULATED_PAYPAL
+        }
+    }
+
+    package "repository" {
+        interface UserRepository
+    }
+
+    package "service" {
+        class UserService {
+            +findAllUsers(): List<User>
+            +findUser(userId: UUID): User
+            +getPreferences(userId: UUID): UserPreferencesResponse
+        }
+    }
+
+    package "controller" {
+        class UserController
+    }
+
+    package "dto" {
+        class UserResponse <<record>>
+        class UserPreferencesResponse <<record>>
+    }
+
+    package "exception" {
+        class UserNotFoundException <<exception>>
+    }
+}
+
+package "listingService" {
+    class ListingApplication {
+        +main(args: String[]): void
+    }
+
+    package "domain" {
+        class Listing {
+            -id: UUID
+            -sellerId: UUID
+            -name: String
+            -description: String
+            -category: Category
+            -city: String
+            -state: String
+            -zipCode: String
+            -price: BigDecimal
+            -weightOz: BigDecimal
+            -lengthIn: BigDecimal
+            -widthIn: BigDecimal
+            -heightIn: BigDecimal
+            -status: ListingStatus
+            -createdAt: OffsetDateTime
+            -updatedAt: OffsetDateTime
+            -stateBehavior: ListingState
+            +sell(): void
+            +remove(): void
+            +updateDetails(...): void
+        }
+        interface ListingState {
+            +getStatus(): ListingStatus
+            +sell(listing: Listing): void
+            +remove(listing: Listing): void
+        }
+        class AvailableState
+        class SoldState
+        class RemovedState
+        enum ListingStatus {
+            AVAILABLE
+            SOLD
+            REMOVED
+        }
+        enum Category
+    }
+
+    package "repository" {
+        interface ListingRepository
+    }
+
+    package "service" {
+        class ListingService
+    }
+
+    package "controller" {
+        class ListingController
+    }
+
+    package "dto" {
+        class CreateListingRequest <<record>>
+        class UpdateListingRequest <<record>>
+    }
+
+    package "exception" {
+        class ListingNotFoundException <<exception>>
+        class ListingOwnershipException <<exception>>
+        class ListingStateException <<exception>>
+    }
+}
+
+package "shippingService" {
+    class ShippingApplication {
+        +main(args: String[]): void
+    }
+
+    package "domain" {
+        class ShippingRateRequest {
+            -id: UUID
+            -listingId: UUID
+            -destinationName: String
+            -destinationCity: String
+            -destinationState: String
+            -destinationZipCode: String
+            -createdAt: OffsetDateTime
+        }
+        class ShippingRate {
+            -id: UUID
+            -rateRequestId: UUID
+            -externalRateId: String
+            -carrier: String
+            -serviceName: String
+            -price: BigDecimal
+            -estimatedDeliveryDays: Integer
+            -createdAt: OffsetDateTime
+        }
+    }
+
+    package "service" {
+        interface ShippingRateProvider {
+            +getRates(query: ShippingRateQuery): List<ShippingRateQuote>
+        }
+        class "ShippingRateQuery" as ShippingRateQuery <<record>>
+        class "ShippingAddress" as ShippingAddress <<record>>
+        class "ShippingRateQuote" as ShippingRateQuote <<record>>
+        class ShippingRateService {
+            +requestRates(query: ShippingRateQuery): List<ShippingRate>
+        }
+    }
+
+    package "adapter" {
+        class EasyPostShippingRateProvider
+    }
+
+    package "config" {
+        class EasyPostConfiguration
+    }
+
+    package "repository" {
+        interface ShippingRateRequestRepository
+        interface ShippingRateRepository
+    }
+
+    package "controller" {
+        class ShippingRateController
+    }
+
+    package "dto" {
+        class RequestShippingRatesRequest <<record>>
+        class ShippingRateResponse <<record>>
+    }
+}
+
+package "paymentService" {
+    class PaymentApplication {
+        +main(args: String[]): void
+    }
+
+    package "domain" {
+        enum PaymentProcessor {
+            SIMULATED_STRIPE
+            SIMULATED_PAYPAL
+        }
+        class PaymentResult <<record>>
+        class PaymentTransaction {
+            -id: UUID
+            -orderId: UUID
+            -buyerId: UUID
+            -amount: BigDecimal
+            -paymentProcessor: PaymentProcessor
+            -processorReference: String
+            -createdAt: OffsetDateTime
+        }
+    }
+
+    package "strategy" {
+        interface PaymentStrategy {
+            +processPayment(orderId: UUID, buyerId: UUID, amount: BigDecimal): PaymentResult
+        }
+        class SimulatedStripePaymentStrategy
+        class SimulatedPayPalPaymentStrategy
+    }
+
+    package "factory" {
+        class PaymentStrategyFactory {
+            +createStrategy(processor: PaymentProcessor): PaymentStrategy
+        }
+    }
+
+    package "service" {
+        class PaymentService {
+            +processPayment(orderId: UUID, buyerId: UUID, amount: BigDecimal, processor: PaymentProcessor): PaymentTransaction
+        }
+    }
+
+    package "repository" {
+        interface PaymentTransactionRepository
+    }
+}
+
+package "orderService" {
+    class OrderApplication {
+        +main(args: String[]): void
+    }
+
+    package "domain" {
+        class Order {
+            -id: UUID
+            -listingId: UUID
+            -buyerId: UUID
+            -sellerId: UUID
+            -itemName: String
+            -itemPrice: BigDecimal
+            -shippingCarrier: String
+            -shippingService: String
+            -shippingCost: BigDecimal
+            -expectedDeliveryDays: Integer
+            -totalAmount: BigDecimal
+            -receivingCustomerName: String
+            -createdAt: OffsetDateTime
+        }
+    }
+
+    package "command" {
+        class CreateOrderCommand <<record>>
+        class CreateOrderCommandHandler
+    }
+
+    package "client" {
+        interface ListingServiceClient
+        class ListingSnapshot <<record>>
+        interface PaymentServiceClient
+        class PaymentResult <<record>>
+        interface ShippingServiceClient
+        class ShippingRateRequest <<record>>
+        class ShippingAddress <<record>>
+        class ShippingRate <<record>>
+    }
+
+    package "facade" {
+        class CheckoutFacade
+    }
+
+    package "messaging" {
+        interface OrderEventPublisher
+        class OrderCreatedEvent <<record>>
+    }
+
+    package "repository" {
+        interface OrderRepository
+    }
+
+    package "controller" {
+        class OrderController
+    }
+
+    package "dto" {
+        class OrderResponse <<record>>
+    }
+}
+
+' State pattern
+AvailableState ..|> ListingState
+SoldState ..|> ListingState
+RemovedState ..|> ListingState
+Listing --> ListingState : delegates state behavior
+Listing --> ListingStatus
+Listing --> Category
+
+' Listing service relationships
+ListingController --> ListingService
+ListingController ..> CreateListingRequest
+ListingController ..> UpdateListingRequest
+ListingService --> ListingRepository
+ListingService --> Listing
+ListingRepository ..|> "JpaRepository<Listing, UUID>"
+ListingNotFoundException --|> RuntimeException
+ListingOwnershipException --|> RuntimeException
+ListingStateException --|> RuntimeException
+
+' User service relationships
+UserController --> UserService
+UserService --> UserRepository
+UserService ..> UserResponse
+UserService ..> UserPreferencesResponse
+User --> ContactMethod
+User --> UserPaymentProcessor
+UserRepository ..|> "JpaRepository<User, UUID>"
+UserNotFoundException --|> RuntimeException
+
+' Shipping service relationships
+ShippingRateController --> ShippingRateService
+ShippingRateController ..> RequestShippingRatesRequest
+ShippingRateController ..> ShippingRateResponse
+ShippingRateService --> ShippingRateProvider
+ShippingRateService --> ShippingRateRequestRepository
+ShippingRateService --> ShippingRateRepository
+ShippingRateService --> ShippingRateRequest
+ShippingRateService --> ShippingRate
+EasyPostShippingRateProvider ..|> ShippingRateProvider
+EasyPostShippingRateProvider --> EasyPostConfiguration
+ShippingRateProvider ..> ShippingRateQuery
+ShippingRateProvider ..> ShippingRateQuote
+ShippingRateQuery *-- ShippingAddress
+ShippingRateRequestRepository ..|> "JpaRepository<ShippingRateRequest, UUID>"
+ShippingRateRepository ..|> "JpaRepository<ShippingRate, UUID>"
+
+' Payment service relationships
+SimulatedStripePaymentStrategy ..|> PaymentStrategy
+SimulatedPayPalPaymentStrategy ..|> PaymentStrategy
+PaymentStrategy ..> PaymentResult
+PaymentStrategyFactory --> PaymentStrategy
+PaymentStrategyFactory --> PaymentProcessor
+PaymentService --> PaymentStrategyFactory
+PaymentService --> PaymentTransactionRepository
+PaymentService --> PaymentTransaction
+PaymentService ..> PaymentResult
+PaymentTransaction --> PaymentProcessor
+PaymentTransactionRepository ..|> "JpaRepository<PaymentTransaction, UUID>"
+
+' Order service relationships
+OrderController --> CreateOrderCommandHandler
+OrderController ..> CreateOrderCommand
+OrderController ..> OrderResponse
+CreateOrderCommandHandler --> CheckoutFacade
+CheckoutFacade --> ListingServiceClient
+CheckoutFacade --> PaymentServiceClient
+CheckoutFacade --> OrderRepository
+CheckoutFacade --> OrderEventPublisher
+CheckoutFacade --> Order
+ListingServiceClient ..> ListingSnapshot
+PaymentServiceClient ..> PaymentResult
+ShippingServiceClient ..> ShippingRateRequest
+ShippingServiceClient ..> ShippingRate
+ShippingRateRequest *-- ShippingAddress
+OrderEventPublisher ..> OrderCreatedEvent
+OrderRepository ..|> "JpaRepository<Order, UUID>"
+OrderResponse ..> Order
+
+' Distributed service boundaries
+CheckoutFacade ..> ListingServiceClient : REST
+CheckoutFacade ..> PaymentServiceClient : REST
+OrderEventPublisher ..> ContractOrderCreatedEvent : event contract
+
+@enduml

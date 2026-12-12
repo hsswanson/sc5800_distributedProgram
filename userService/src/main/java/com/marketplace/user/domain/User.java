@@ -86,7 +86,7 @@ public class User {
         this.phone = phone;
         this.preferredContactMethod = preferredContactMethod;
         this.preferredPaymentProcessor = preferredPaymentProcessor;
-        this.admin = admin != null ? admin : false;
+        this.admin = admin != null && admin;
         this.createdAt = OffsetDateTime.now();
     }
 

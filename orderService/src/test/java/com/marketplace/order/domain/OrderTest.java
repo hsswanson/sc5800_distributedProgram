@@ -6,8 +6,7 @@ import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.*;
 
 class OrderTest {
 
@@ -84,10 +83,7 @@ class OrderTest {
                 OffsetDateTime.now();
 
         assertNotNull(order.getCreatedAt());
-        assertEquals(
-                true,
-                !order.getCreatedAt().isBefore(before)
-                        && !order.getCreatedAt().isAfter(after)
-        );
+        assertTrue(!order.getCreatedAt().isBefore(before)
+                && !order.getCreatedAt().isAfter(after));
     }
 }
